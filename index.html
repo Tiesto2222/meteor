@@ -3,64 +3,63 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<title>Meteor becsapódás – WebXR VR szimuláció</title>
+<title>Orbitális védelem – WebXR űrhajós játék</title>
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: system-ui, Segoe UI, Arial, sans-serif; }
   #overlay {
     position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
     color: #e8eef7; background: radial-gradient(ellipse at center, rgba(10,20,40,.85), rgba(0,0,0,.95)); z-index: 10; text-align: center; padding: 20px;
   }
-  #overlay h1 { font-weight: 600; margin: 0 0 8px; font-size: 28px; }
-  #overlay p { max-width: 640px; line-height: 1.5; opacity: .85; margin: 6px 0; }
+  #overlay h1 { font-weight: 600; margin: 0 0 8px; font-size: 30px; }
+  #overlay p { max-width: 640px; line-height: 1.5; opacity: .88; margin: 6px 0; }
   #status { margin: 14px 0; font-size: 14px; color: #ffb36b; min-height: 20px; }
-  #startBtn {
-    margin-top: 10px; padding: 12px 26px; font-size: 16px; border-radius: 6px; border: 1px solid #fff; background: rgba(255,255,255,.08);
-    color: #fff; cursor: pointer;
-  }
+  #startBtn { margin-top: 10px; padding: 12px 26px; font-size: 16px; border-radius: 6px; border: 1px solid #fff; background: rgba(255,255,255,.08); color: #fff; cursor: pointer; }
   #startBtn:disabled { opacity: .4; cursor: default; }
   #help { position: fixed; left: 12px; bottom: 12px; color: #9fb3c8; font-size: 12px; z-index: 5; line-height: 1.5; }
 </style>
 <script type="importmap">
-{
-  "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
-  }
-}
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
 </script>
 </head>
 <body>
 <div id="overlay">
-  <h1>☄️ Meteor becsapódás</h1>
-  <p>Egy kb. 350 km-es kisbolygó csapódik a Földbe a Yucatán-félszigeten (a Chicxulub-kráter helyén). A meteor <b>mögötted, jobbról felülről</b> érkezik és elhúz melletted.</p>
-  <p>Quest 3-on: nyomd meg az <b>ENTER VR</b> gombot. Asztali gépen: „Indítás” gomb, egérrel forgatás.</p>
+  <h1>🚀 Orbitális védelem</h1>
+  <p>A Föld körüli pályán te irányítod a kis vadászgépet. Ellenséges hajók hullámai közelednek – lődd le őket, mielőtt eltalálnak!</p>
+  <p><b>Quest 3:</b> bal kar = hajó mozgatása · jobb ravasz = lövés · jobb markolat = rakéta · B/Y = hajó középre állítása<br>
+     <b>Asztali gép:</b> WASD / nyilak = mozgás · Szóköz = lövés · E = rakéta · Enter = újrakezdés</p>
   <div id="status">Textúrák betöltése…</div>
   <button id="startBtn" disabled>Indítás (asztali nézet)</button>
 </div>
-<div id="help">Asztali vezérlés: egér = forgatás/zoom · <b>Szóköz</b> = újraindítás · <b>S</b> = lassítás</div>
+<div id="help">WASD/nyilak: mozgás · Szóköz: lövés · E: rakéta · Enter: újrakezdés</div>
 
 <script type="module">
 import * as THREE from 'three';
 import { VRButton } from 'three/addons/webxr/VRButton.js';
-import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // =====================================================================
 //  ALAPBEÁLLÍTÁSOK
 // =====================================================================
-const R = 1.6;                                  // Föld sugara (méter a VR-térben)
-const EARTH_C = new THREE.Vector3(0, 1.6, -5);  // Föld középpontja
-const KM_PER_M = 6371 / R;                      // 1 m ≈ 3982 km
-const T_IMPACT = 11.0;                          // becsapódás szimulált ideje (s)
-const OMEGA = 0.02;                             // Föld forgása (rad/s, látványhoz gyorsítva)
-const METEOR_R = 0.045;                         // ~360 km átmérő (látvány kedvéért nagyított)
-const G_SURF = 0.12;                            // felszíni gravitáció a szimulációs skálán (m/s²)
-const IMPACT_LAT = 21.4, IMPACT_LON = -89.5;    // Chicxulub
-const AUTO_RESTART = 75;                        // ennyi szim. másodperc után újraindul
+const R = 10;                                     // Föld sugara (m) – nagy háttérbolygó
+const EARTH_C = new THREE.Vector3(2, -8.5, -30);  // a játéktér alatt-előtt
+const OMEGA = 0.012;                              // Föld forgása (rad/s)
+const SHIP_DIST = 1.35;                           // a hajó ennyire van előtted
+const BOX_X = 1.35, BOX_Y = 0.75;                 // a hajó mozgástere (±)
+const SHIP_SPEED = 2.6;
+const FIRE_INTERVAL = 0.11;
+const LASER_SPEED = 32;
+const SPAWN_Z = -46;
+const WORLD_SPEED = 14;                           // a „repülés” sebessége (por, csillagpor)
 const D2R = Math.PI / 180;
-
 const T160 = 'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/textures/planets/';
 const T170 = 'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r170/examples/textures/planets/';
+
+const rand = (a, b) => a + Math.random() * (b - a);
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), tmpV3 = new THREE.Vector3();
 
 // =====================================================================
 //  RENDERER, JELENET, KAMERA
@@ -79,52 +78,36 @@ document.body.appendChild(VRButton.createButton(renderer));
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x000000);
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.02, 600);
+camera.position.set(0, 1.6, 0.35);
+camera.lookAt(0, 1.35, -3);
+scene.add(camera);
 
-const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.02, 500);
-camera.position.set(0, 1.6, 0.8);
-
-const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.copy(EARTH_C);
-controls.enableDamping = true;
-controls.minDistance = 2.2;
-controls.maxDistance = 20;
-controls.update();
-
-const SUN_DIR = new THREE.Vector3(1.0, 0.35, 0.45).normalize();
-const sunLight = new THREE.DirectionalLight(0xfff4e6, 3.0);
+const SUN_DIR = new THREE.Vector3(0.75, 0.45, 0.5).normalize();
+const sunLight = new THREE.DirectionalLight(0xfff4e6, 3.2);
 sunLight.position.copy(SUN_DIR).multiplyScalar(50);
 scene.add(sunLight);
-scene.add(new THREE.AmbientLight(0x223344, 0.08));
-
-const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), tmpQ = new THREE.Quaternion();
-const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const rand = (a, b) => a + Math.random() * (b - a);
+scene.add(new THREE.HemisphereLight(0x6f8fbf, 0x1a2a40, 0.55));   // föld-visszfény a hajókra
+scene.add(new THREE.AmbientLight(0x223344, 0.15));
 
 // =====================================================================
-//  TEXTÚRÁK BETÖLTÉSE (helyi ./textures mappa → CDN → procedurális tartalék)
+//  TEXTÚRÁK (helyi ./textures → CDN → procedurális tartalék)
 // =====================================================================
 const statusEl = document.getElementById('status');
-const loader = new THREE.TextureLoader();
-loader.setCrossOrigin('anonymous');
+const loader = new THREE.TextureLoader(); loader.setCrossOrigin('anonymous');
 const maxAniso = renderer.capabilities.getMaxAnisotropy();
-
 function loadFirst(urls, srgb) {
   return new Promise(resolve => {
     let i = 0;
     const next = () => {
-      if (i >= urls.length) return resolve({ tex: null, idx: -1 });
+      if (i >= urls.length) return resolve({ tex: null });
       const url = urls[i++];
-      loader.load(url, t => {
-        t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-        t.anisotropy = Math.min(8, maxAniso);
-        resolve({ tex: t, idx: i - 1, url });
-      }, undefined, () => next());
+      loader.load(url, t => { t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = Math.min(8, maxAniso); resolve({ tex: t, url }); },
+        undefined, () => next());
     };
     next();
   });
 }
-
-// --- procedurális tartalék (ha nincs internet és helyi textúra sem) ---
 function hash3(x, y, z) { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); }
 function vnoise(x, y, z) {
   const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
@@ -147,12 +130,10 @@ function proceduralEarth() {
       const lon = (x / W) * 2 * Math.PI;
       const px = Math.cos(lat) * Math.cos(lon), py = Math.sin(lat), pz = Math.cos(lat) * Math.sin(lon);
       const h = fbm3(px * 2.2 + 5, py * 2.2 + 5, pz * 2.2 + 5);
-      const land = h > 0.52, ice = Math.abs(py) > 0.88;
-      const k = (y * W + x) * 4;
+      const land = h > 0.52, ice = Math.abs(py) > 0.88, k = (y * W + x) * 4;
       let r, g, b;
       if (ice) { r = 235; g = 240; b = 245; }
-      else if (land) { const d = fbm3(px * 9, py * 9, pz * 9, 3); const dry = Math.abs(py) < 0.4 ? 0.6 : 0.2;
-        r = 70 + 110 * dry * d + 40 * d; g = 85 + 50 * d; b = 40 + 20 * d; }
+      else if (land) { const d = fbm3(px * 9, py * 9, pz * 9, 3); const dry = Math.abs(py) < 0.4 ? 0.6 : 0.2; r = 70 + 110 * dry * d + 40 * d; g = 85 + 50 * d; b = 40 + 20 * d; }
       else { const dep = Math.min(1, (0.52 - h) * 5); r = 10 + 10 * (1 - dep); g = 35 + 40 * (1 - dep); b = 70 + 50 * (1 - dep); }
       dd.data[k] = r; dd.data[k + 1] = g; dd.data[k + 2] = b; dd.data[k + 3] = 255;
       const city = land && !ice && Math.random() < 0.02 * fbm3(px * 20, py * 20, pz * 20, 2) ? 255 : 0;
@@ -167,66 +148,34 @@ function proceduralEarth() {
   const t = (c, srgb) => { const tx = new THREE.CanvasTexture(c); tx.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; return tx; };
   return { day: t(cd, true), night: t(cn, true), spec: t(cs, false), clouds: t(cc, false) };
 }
-
-// Radiális izzás-textúra sprite-okhoz
 function glowTexture(stops) {
-  const c = document.createElement('canvas'); c.width = c.height = 256;
-  const g = c.getContext('2d'); const gr = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d'); const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
   stops.forEach(([o, col]) => gr.addColorStop(o, col));
-  g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
-const GLOW_TEX = glowTexture([[0, 'rgba(255,255,255,1)'], [0.15, 'rgba(255,240,200,0.9)'], [0.4, 'rgba(255,150,60,0.35)'], [1, 'rgba(0,0,0,0)']]);
+const GLOW_TEX = glowTexture([[0, 'rgba(255,255,255,1)'], [0.2, 'rgba(255,255,255,0.8)'], [0.5, 'rgba(255,255,255,0.25)'], [1, 'rgba(0,0,0,0)']]);
 const SUN_TEX = glowTexture([[0, 'rgba(255,255,255,1)'], [0.08, 'rgba(255,250,235,1)'], [0.25, 'rgba(255,220,170,0.25)'], [1, 'rgba(0,0,0,0)']]);
 
 // =====================================================================
-//  GLSL SEGÉDFÜGGVÉNYEK
-// =====================================================================
-const GLSL_NOISE = /* glsl */`
-float hash(vec3 p){ p = fract(p*0.3183099 + .1); p *= 17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
-float noise(vec3 x){
-  vec3 i = floor(x); vec3 f = fract(x); f = f*f*(3.0-2.0*f);
-  return mix(mix(mix(hash(i+vec3(0,0,0)),hash(i+vec3(1,0,0)),f.x), mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
-             mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x), mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y), f.z);
-}
-float fbm(vec3 p){ float a = 0.5, s = 0.0; for(int i=0;i<5;i++){ s += a*noise(p); p *= 2.03; a *= 0.5; } return s; }
-`;
-
-// Közös becsapódási paraméterek (a Föld lokális koordinátarendszerében)
-const impactUniforms = {
-  impactDir: { value: new THREE.Vector3(0, 1, 0) },
-  impactT: { value: -1.0 },
-};
-
-// =====================================================================
-//  FÖLD
+//  FÖLD (nappali/éjszakai térkép, normal map, óceáncsillanás, felhők, légkör)
 // =====================================================================
 const earthGroup = new THREE.Group();
 earthGroup.position.copy(EARTH_C);
+earthGroup.rotation.z = 23.4 * D2R;            // tengelyferdeség
 scene.add(earthGroup);
-const spin = new THREE.Group();          // a Föld tengely körüli forgása
-earthGroup.add(spin);
+const spin = new THREE.Group(); earthGroup.add(spin);
 
 const earthMat = new THREE.ShaderMaterial({
-  uniforms: {
-    dayMap: { value: null }, nightMap: { value: null }, specMap: { value: null }, normalMap: { value: null },
-    useNormal: { value: 0 }, sunDir: { value: SUN_DIR }, time: { value: 0 },
-    impactDir: impactUniforms.impactDir, impactT: impactUniforms.impactT,
-  },
+  uniforms: { dayMap: { value: null }, nightMap: { value: null }, specMap: { value: null }, normalMap: { value: null }, useNormal: { value: 0 }, sunDir: { value: SUN_DIR } },
   vertexShader: /* glsl */`
-    varying vec2 vUv; varying vec3 vN; varying vec3 vPos; varying vec3 vLocal;
-    void main(){
-      vUv = uv; vLocal = normalize(position);
-      vN = normalize(mat3(modelMatrix) * normal);
-      vec4 wp = modelMatrix * vec4(position, 1.0); vPos = wp.xyz;
-      gl_Position = projectionMatrix * viewMatrix * wp;
-    }`,
+    varying vec2 vUv; varying vec3 vN; varying vec3 vPos;
+    void main(){ vUv = uv; vN = normalize(mat3(modelMatrix) * normal);
+      vec4 wp = modelMatrix * vec4(position, 1.0); vPos = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`,
   fragmentShader: /* glsl */`
-    uniform sampler2D dayMap, nightMap, specMap, normalMap;
-    uniform float useNormal, time, impactT;
-    uniform vec3 sunDir, impactDir;
-    varying vec2 vUv; varying vec3 vN; varying vec3 vPos; varying vec3 vLocal;
-    ${GLSL_NOISE}
+    uniform sampler2D dayMap, nightMap, specMap, normalMap; uniform float useNormal; uniform vec3 sunDir;
+    varying vec2 vUv; varying vec3 vN; varying vec3 vPos;
     vec3 perturb(vec3 p, vec3 N, vec2 uv, vec3 mapN){
       vec3 q0 = dFdx(p), q1 = dFdy(p); vec2 st0 = dFdx(uv), st1 = dFdy(uv);
       vec3 q1perp = cross(q1, N), q0perp = cross(N, q0);
@@ -235,116 +184,42 @@ const earthMat = new THREE.ShaderMaterial({
       return normalize(T*(mapN.x*sc) + B*(mapN.y*sc) + N*mapN.z);
     }
     void main(){
-      vec3 Ng = normalize(vN);
-      vec3 N = Ng;
+      vec3 Ng = normalize(vN); vec3 N = Ng;
       if (useNormal > 0.5) { vec3 m = texture2D(normalMap, vUv).xyz*2.0-1.0; m.xy *= 1.2; N = perturb(vPos, Ng, vUv, m); }
       vec3 L = normalize(sunDir); vec3 V = normalize(cameraPosition - vPos);
-      float ndl = dot(N, L); float gndl = dot(Ng, L);
-      vec3 day = texture2D(dayMap, vUv).rgb;
-      vec3 night = texture2D(nightMap, vUv).rgb;
+      float ndl = dot(N, L), gndl = dot(Ng, L);
+      vec3 day = texture2D(dayMap, vUv).rgb, night = texture2D(nightMap, vUv).rgb;
       float ocean = texture2D(specMap, vUv).r;
       float dayMix = smoothstep(-0.12, 0.22, gndl);
-
       vec3 col = day * max(ndl, 0.0) * 1.7 + day * 0.012;
-      // napfény-csillanás az óceánon
       vec3 H = normalize(L + V);
-      float sp = pow(max(dot(Ng, H), 0.0), 70.0) * ocean * smoothstep(0.0, 0.1, gndl);
-      col += vec3(1.0, 0.93, 0.8) * sp * 1.1;
-      // napnyugta-sáv a terminátornál
+      col += vec3(1.0, 0.93, 0.8) * pow(max(dot(Ng, H), 0.0), 70.0) * ocean * smoothstep(0.0, 0.1, gndl) * 1.1;
       float twi = smoothstep(-0.08, 0.02, gndl) * (1.0 - smoothstep(0.02, 0.2, gndl));
       col += day * vec3(0.9, 0.35, 0.1) * twi * 0.35;
-      // városi fények az éjszakai oldalon
       col += night * vec3(1.0, 0.78, 0.5) * (1.0 - dayMix) * 1.4;
-      // légköri pára a perem felé
       float fres = pow(1.0 - max(dot(Ng, V), 0.0), 3.0);
       col = mix(col, vec3(0.35, 0.6, 1.0) * max(gndl + 0.25, 0.0), fres * 0.55);
-
-      // ---------------- BECSAPÓDÁS ----------------
-      if (impactT >= 0.0) {
-        float t = impactT;
-        float ang = acos(clamp(dot(normalize(vLocal), impactDir), -1.0, 1.0));
-        float n  = fbm(vLocal * 40.0);
-        float n2 = noise(vLocal * 140.0 + vec3(t * 0.6));
-        float cr = 0.05;                                         // kráter szögsugara
-        float crater = 1.0 - smoothstep(cr*0.8, cr*1.05, ang + (n-0.5)*0.015);
-        float rim = exp(-pow((ang - cr*1.05)/(cr*0.2), 2.0));
-        float scR = min(0.6, 0.05 + 0.12*sqrt(t));              // felperzselt zóna
-        float scorch = 1.0 - smoothstep(scR*0.55, scR, ang + (n-0.5)*0.14);
-        col *= mix(1.0, 0.22, scorch);
-        col *= mix(1.0, 0.12, crater);
-        float heat = exp(-t/45.0);
-        vec3 lava = mix(vec3(1.0,0.22,0.02), vec3(1.0,0.8,0.35), n2) * (0.7 + 2.5*exp(-t/4.0));
-        col += lava * crater * (0.25 + heat*1.8) * (0.4 + n2);
-        col += vec3(1.0, 0.42, 0.1) * rim * heat * 1.4;
-        float fires = smoothstep(0.55, 0.85, noise(vLocal*95.0 + vec3(t*0.25))) * scorch * exp(-t/35.0);
-        col += vec3(1.0, 0.33, 0.05) * fires * 1.8;
-        // felszíni lökéshullám-front
-        float ringR = 1.7 * (1.0 - exp(-t/6.0));
-        float ringW = 0.018 + 0.006*t;
-        float ring = exp(-pow((ang - ringR)/ringW, 2.0)) * exp(-t/7.0);
-        col += vec3(1.0, 0.72, 0.45) * ring * 2.2;
-        float front = smoothstep(ringR, ringR - 0.18, ang) * exp(-t/12.0) * (1.0 - scorch*0.5);
-        col += vec3(1.0, 0.3, 0.05) * front * 0.45 * smoothstep(0.45, 0.9, n2 + n*0.5);
-        // visszahulló izzó törmelék globális hőimpulzusa
-        float pulse = smoothstep(5.0, 13.0, t) * exp(-max(t-13.0, 0.0)/25.0);
-        col += vec3(1.0, 0.25, 0.05) * pulse * 0.16 * (1.0 - dayMix*0.7) * smoothstep(0.35, 0.75, n2);
-        // kezdeti villanás
-        col += vec3(1.0, 0.92, 0.8) * exp(-t*2.5) * exp(-ang*3.0) * 4.0;
-      }
       gl_FragColor = vec4(col, 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`,
 });
-const earth = new THREE.Mesh(new THREE.SphereGeometry(R, 256, 160), earthMat);
-spin.add(earth);
+spin.add(new THREE.Mesh(new THREE.SphereGeometry(R, 256, 160), earthMat));
 
-// --- Felhők ---
 const cloudMat = new THREE.ShaderMaterial({
-  uniforms: {
-    cloudMap: { value: null }, cloudMode: { value: 0 }, sunDir: { value: SUN_DIR }, time: { value: 0 },
-    impactDir: impactUniforms.impactDir, impactT: impactUniforms.impactT,
-  },
+  uniforms: { cloudMap: { value: null }, cloudMode: { value: 0 }, sunDir: { value: SUN_DIR } },
   vertexShader: /* glsl */`
-    varying vec2 vUv; varying vec3 vN; varying vec3 vLocal;
-    void main(){ vUv = uv; vLocal = normalize(position); vN = normalize(mat3(modelMatrix)*normal);
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+    varying vec2 vUv; varying vec3 vN;
+    void main(){ vUv = uv; vN = normalize(mat3(modelMatrix)*normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
   fragmentShader: /* glsl */`
-    uniform sampler2D cloudMap; uniform float cloudMode, time, impactT; uniform vec3 sunDir, impactDir;
-    varying vec2 vUv; varying vec3 vN; varying vec3 vLocal;
-    ${GLSL_NOISE}
+    uniform sampler2D cloudMap; uniform float cloudMode; uniform vec3 sunDir; varying vec2 vUv; varying vec3 vN;
     void main(){
       vec4 c = texture2D(cloudMap, vUv);
       float a = (cloudMode < 0.5) ? ((c.a < 0.99) ? c.a : dot(c.rgb, vec3(0.333))) : smoothstep(0.2, 1.0, c.b);
       float ndl = dot(normalize(vN), normalize(sunDir));
-      float lit = smoothstep(-0.15, 0.35, ndl);
       vec3 col = vec3(1.0) * (0.03 + 1.25*max(ndl, 0.0));
       col += vec3(0.9, 0.4, 0.15) * smoothstep(-0.1,0.0,ndl) * (1.0 - smoothstep(0.0,0.18,ndl)) * 0.4;
-      a *= mix(0.55, 0.92, lit);
-
-      if (impactT >= 0.0) {
-        float t = impactT;
-        float ang = acos(clamp(dot(normalize(vLocal), impactDir), -1.0, 1.0));
-        float n = fbm(vLocal * 18.0 + vec3(0.0, t*0.02, 0.0));
-        float ringR = 1.7 * (1.0 - exp(-t/6.0));
-        // a lökéshullám elsöpri a felhőket
-        float cleared = 1.0 - smoothstep(ringR - 0.12, ringR, ang);
-        a *= 1.0 - cleared * 0.95 * smoothstep(0.0, 0.3, t);
-        float ring = exp(-pow((ang - ringR)/(0.03 + 0.004*t), 2.0)) * exp(-t/9.0);
-        a = max(a, ring * 0.85 * (0.5 + n));
-        col = mix(col, vec3(1.0, 0.85, 0.7) * (0.25 + lit), ring);
-        // szétterülő por- és koromréteg
-        float dR = min(2.3, 0.04 + 0.085*t);
-        float dust = (1.0 - smoothstep(dR*0.65, dR, ang + (n-0.5)*0.35)) * smoothstep(1.0, 5.0, t);
-        float dustA = dust * (0.55 + 0.4*n);
-        vec3 dustCol = vec3(0.30, 0.24, 0.18) * (0.06 + 0.9*max(ndl, 0.0));
-        dustCol += vec3(1.0, 0.35, 0.08) * exp(-ang/0.12) * exp(-t/25.0) * 0.9;   // alulról megvilágítja a tűz
-        float tot = max(a, dustA);
-        col = mix(col, dustCol, dustA / max(a + dustA, 1e-3));
-        a = tot;
-        // a becsapódás fénye megvilágítja a felhőket
-        col += vec3(1.0, 0.55, 0.2) * exp(-ang*5.0) * exp(-t/6.0) * 2.0;
-      }
+      a *= mix(0.55, 0.92, smoothstep(-0.15, 0.35, ndl));
       gl_FragColor = vec4(col, clamp(a, 0.0, 1.0));
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -352,37 +227,21 @@ const cloudMat = new THREE.ShaderMaterial({
   transparent: true, depthWrite: false,
 });
 const clouds = new THREE.Mesh(new THREE.SphereGeometry(R * 1.008, 192, 128), cloudMat);
-clouds.renderOrder = 1;
-spin.add(clouds);
+clouds.renderOrder = 1; spin.add(clouds);
 
-// --- Légkör (analitikus izzás a perem körül) ---
 const atmoMat = new THREE.ShaderMaterial({
-  uniforms: {
-    sunDir: { value: SUN_DIR }, center: { value: EARTH_C }, Rp: { value: R }, Ra: { value: R * 1.045 },
-    impactWorld: { value: new THREE.Vector3() }, impactT: impactUniforms.impactT,
-  },
+  uniforms: { sunDir: { value: SUN_DIR }, center: { value: EARTH_C }, Rp: { value: R }, Ra: { value: R * 1.045 } },
   vertexShader: /* glsl */`
-    varying vec3 vPos;
-    void main(){ vec4 wp = modelMatrix*vec4(position,1.0); vPos = wp.xyz; gl_Position = projectionMatrix*viewMatrix*wp; }`,
+    varying vec3 vPos; void main(){ vec4 wp = modelMatrix*vec4(position,1.0); vPos = wp.xyz; gl_Position = projectionMatrix*viewMatrix*wp; }`,
   fragmentShader: /* glsl */`
-    uniform vec3 sunDir, center, impactWorld; uniform float Rp, Ra, impactT;
-    varying vec3 vPos;
+    uniform vec3 sunDir, center; uniform float Rp, Ra; varying vec3 vPos;
     void main(){
-      vec3 rd = normalize(vPos - cameraPosition);
-      vec3 toC = center - cameraPosition;
-      float tca = dot(toC, rd);
-      float p = sqrt(max(dot(toC,toC) - tca*tca, 0.0));
-      float h = clamp((p - Rp) / (Ra - Rp), 0.0, 1.0);
-      float glow = pow(1.0 - h, 2.6);
-      vec3 cp = cameraPosition + rd * tca;
-      float s = dot(normalize(cp - center), normalize(sunDir));
-      float lit = smoothstep(-0.35, 0.45, s);
-      vec3 col = vec3(0.30, 0.58, 1.0) * glow * lit * 1.6;
+      vec3 rd = normalize(vPos - cameraPosition); vec3 toC = center - cameraPosition;
+      float tca = dot(toC, rd); float p = sqrt(max(dot(toC,toC) - tca*tca, 0.0));
+      float h = clamp((p - Rp) / (Ra - Rp), 0.0, 1.0); float glow = pow(1.0 - h, 2.6);
+      vec3 cp = cameraPosition + rd * tca; float s = dot(normalize(cp - center), normalize(sunDir));
+      vec3 col = vec3(0.30, 0.58, 1.0) * glow * smoothstep(-0.35, 0.45, s) * 1.6;
       col += vec3(1.0, 0.45, 0.15) * glow * smoothstep(-0.3, 0.0, s) * (1.0 - smoothstep(0.0, 0.3, s)) * 0.6;
-      if (impactT >= 0.0) {
-        float d = length(cp - impactWorld);
-        col += vec3(1.0, 0.45, 0.12) * glow * exp(-d/0.5) * (0.4 + 2.5*exp(-impactT/3.0)) * exp(-impactT/40.0);
-      }
       gl_FragColor = vec4(col, 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -390,22 +249,17 @@ const atmoMat = new THREE.ShaderMaterial({
   side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
 });
 const atmosphere = new THREE.Mesh(new THREE.SphereGeometry(R * 1.045, 128, 64), atmoMat);
-atmosphere.renderOrder = 2;
-earthGroup.add(atmosphere);
+atmosphere.renderOrder = 2; earthGroup.add(atmosphere);
 
-// =====================================================================
-//  CSILLAGOK, NAP, HOLD
-// =====================================================================
+// Csillagok, Nap, Hold
 {
   const N = 9000, pos = new Float32Array(N * 3), col = new Float32Array(N * 3), size = new Float32Array(N);
-  const bandN = new THREE.Vector3(0.3, 0.9, 0.3).normalize();   // Tejút síkja
+  const bandN = new THREE.Vector3(0.3, 0.9, 0.3).normalize();
   for (let i = 0; i < N; i++) {
-    let v = new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize();
-    if (i < N * 0.45) { v.addScaledVector(bandN, -v.dot(bandN) * (0.85 + Math.random() * 0.15)).normalize(); }
-    v.multiplyScalar(120);
-    pos.set([v.x, v.y, v.z], i * 3);
-    const temp = Math.random();
-    const c = temp < 0.15 ? [1.0, 0.75, 0.55] : temp < 0.75 ? [1.0, 0.97, 0.92] : [0.7, 0.8, 1.0];
+    const v = new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize();
+    if (i < N * 0.45) v.addScaledVector(bandN, -v.dot(bandN) * (0.85 + Math.random() * 0.15)).normalize();
+    v.multiplyScalar(250); pos.set([v.x, v.y, v.z], i * 3);
+    const t = Math.random(); const c = t < 0.15 ? [1, 0.75, 0.55] : t < 0.75 ? [1, 0.97, 0.92] : [0.7, 0.8, 1];
     const b = Math.pow(Math.random(), 3) * 1.4 + 0.15;
     col.set([c[0] * b, c[1] * b, c[2] * b], i * 3);
     size[i] = Math.random() < 0.02 ? rand(2.5, 3.5) : rand(1.0, 2.0);
@@ -414,82 +268,29 @@ earthGroup.add(atmosphere);
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
   g.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
-  const m = new THREE.ShaderMaterial({
+  const stars = new THREE.Points(g, new THREE.ShaderMaterial({
     vertexShader: `attribute vec3 aColor; attribute float aSize; varying vec3 vC;
-      void main(){ vC = aColor; vec4 mv = modelViewMatrix*vec4(position,1.0); gl_Position = projectionMatrix*mv; gl_PointSize = aSize; }`,
-    fragmentShader: `varying vec3 vC; void main(){ float d = length(gl_PointCoord-0.5)*2.0; float a = 1.0 - smoothstep(0.3,1.0,d); gl_FragColor = vec4(vC*a, 1.0); }`,
+      void main(){ vC = aColor; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); gl_PointSize = aSize; }`,
+    fragmentShader: `varying vec3 vC; void main(){ float d = length(gl_PointCoord-0.5)*2.0; gl_FragColor = vec4(vC*(1.0-smoothstep(0.3,1.0,d)), 1.0); }`,
     blending: THREE.AdditiveBlending, depthWrite: false, transparent: true,
-  });
-  const stars = new THREE.Points(g, m); stars.frustumCulled = false; scene.add(stars);
-
-  const sun = new THREE.Sprite(new THREE.SpriteMaterial({ map: SUN_TEX, blending: THREE.AdditiveBlending, depthWrite: false, color: 0xffffff }));
-  sun.position.copy(SUN_DIR).multiplyScalar(90); sun.scale.setScalar(14); scene.add(sun);
+  }));
+  stars.frustumCulled = false; scene.add(stars);
+  const sun = new THREE.Sprite(new THREE.SpriteMaterial({ map: SUN_TEX, blending: THREE.AdditiveBlending, depthWrite: false }));
+  sun.position.copy(SUN_DIR).multiplyScalar(200); sun.scale.setScalar(30); scene.add(sun);
 }
-const moon = new THREE.Mesh(new THREE.SphereGeometry(0.43, 64, 32), new THREE.MeshStandardMaterial({ color: 0x9a9a9a, roughness: 1 }));
-moon.position.set(-14, 5, -30); scene.add(moon);
+const moon = new THREE.Mesh(new THREE.SphereGeometry(1.6, 64, 32), new THREE.MeshStandardMaterial({ color: 0x9a9a9a, roughness: 1 }));
+moon.position.set(-45, 18, -110); scene.add(moon);
 
 // =====================================================================
-//  METEOR
-// =====================================================================
-function makeRockGeometry() {
-  const g = new THREE.IcosahedronGeometry(METEOR_R, 5);
-  const p = g.attributes.position, v = new THREE.Vector3();
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i).normalize();
-    const d = 1 + 0.28 * (fbm3(v.x * 1.6 + 3, v.y * 1.6, v.z * 1.6, 4) - 0.5) + 0.12 * (fbm3(v.x * 6, v.y * 6, v.z * 6, 3) - 0.5);
-    v.multiplyScalar(METEOR_R * d * (1 + 0.2 * v.x)); // enyhén elnyújtott
-    p.setXYZ(i, v.x, v.y, v.z);
-  }
-  g.computeVertexNormals();
-  return g;
-}
-const meteorMat = new THREE.MeshStandardMaterial({ color: 0x4a423b, roughness: 0.95, metalness: 0.05, emissive: 0xff5a10, emissiveIntensity: 0, flatShading: true });
-const meteor = new THREE.Mesh(makeRockGeometry(), meteorMat);
-scene.add(meteor);
-const plasmaCore = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW_TEX, blending: THREE.AdditiveBlending, depthWrite: false, color: 0xfff1d0, transparent: true, opacity: 0 }));
-const plasmaOuter = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW_TEX, blending: THREE.AdditiveBlending, depthWrite: false, color: 0xff7a2a, transparent: true, opacity: 0 }));
-scene.add(plasmaCore, plasmaOuter);
-
-// Becsapódási villanás + tűzgömb
-const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW_TEX, blending: THREE.AdditiveBlending, depthWrite: false, color: 0xffffff, transparent: true, opacity: 0 }));
-flash.renderOrder = 6; scene.add(flash);
-
-const fireballMat = new THREE.ShaderMaterial({
-  uniforms: { t: { value: 0 } },
-  vertexShader: /* glsl */`
-    varying vec3 vP; varying vec3 vN; varying vec3 vW;
-    void main(){ vP = position; vN = normalize(mat3(modelMatrix)*normal); vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
-  fragmentShader: /* glsl */`
-    uniform float t; varying vec3 vP; varying vec3 vN; varying vec3 vW;
-    ${GLSL_NOISE}
-    void main(){
-      vec3 V = normalize(cameraPosition - vW);
-      float f = abs(dot(normalize(vN), V));
-      float n = fbm(vP*3.0 + vec3(0.0, -t*0.8, t*0.3));
-      float temp = exp(-t/2.2) * (0.6 + 0.6*n);
-      vec3 col = mix(vec3(0.35,0.05,0.01), vec3(1.0,0.45,0.08), smoothstep(0.1,0.5,temp));
-      col = mix(col, vec3(1.0,0.95,0.8), smoothstep(0.55,0.95,temp));
-      float a = (0.25 + 0.75*f) * smoothstep(0.25, 0.65, n + 0.25*f) * exp(-t/3.5);
-      gl_FragColor = vec4(col * a * 2.2, 1.0);
-      #include <tonemapping_fragment>
-      #include <colorspace_fragment>
-    }`,
-  blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
-});
-const fireball = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 48), fireballMat);
-fireball.visible = false; fireball.renderOrder = 3;
-spin.add(fireball);
-
-// =====================================================================
-//  RÉSZECSKERENDSZER (tűz, plazma, törmelék, füst)
+//  RÉSZECSKÉK (robbanás, hajtómű, szikra, füst)
 // =====================================================================
 class Particles {
   constructor(max, additive) {
-    this.max = max; this.cursor = 0; this.additive = additive;
+    this.max = max; this.cursor = 0;
     this.pos = new Float32Array(max * 3); this.vel = new Float32Array(max * 3);
     this.col = new Float32Array(max * 4); this.size = new Float32Array(max);
     this.base = new Float32Array(max); this.life = new Float32Array(max); this.maxLife = new Float32Array(max);
-    this.kind = new Uint8Array(max); this.seed = new Float32Array(max);
+    this.kind = new Uint8Array(max); this.hue = new Float32Array(max);
     const g = new THREE.BufferGeometry();
     this.aPos = new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage);
     this.aCol = new THREE.BufferAttribute(this.col, 4).setUsage(THREE.DynamicDrawUsage);
@@ -499,13 +300,9 @@ class Particles {
       uniforms: { uViewportH: { value: window.innerHeight } },
       vertexShader: /* glsl */`
         attribute vec4 aColor; attribute float aSize; uniform float uViewportH; varying vec4 vC;
-        void main(){
-          vC = aColor;
-          vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          gl_Position = projectionMatrix * mv;
-          gl_PointSize = aSize * projectionMatrix[1][1] * uViewportH * 0.5 / max(0.08, -mv.z);
-          if (aSize <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-        }`,
+        void main(){ vC = aColor; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
+          gl_PointSize = min(aSize * projectionMatrix[1][1] * uViewportH * 0.5 / max(0.05, -mv.z), 256.0);
+          if (aSize <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`,
       fragmentShader: additive ? /* glsl */`
         varying vec4 vC;
         void main(){ float d = length(gl_PointCoord - 0.5)*2.0; float a = 1.0 - smoothstep(0.0, 1.0, d); a *= a;
@@ -522,389 +319,701 @@ class Particles {
       transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
     });
     this.points = new THREE.Points(g, this.mat);
-    this.points.frustumCulled = false;
-    this.points.renderOrder = additive ? 5 : 4;
+    this.points.frustumCulled = false; this.points.renderOrder = additive ? 6 : 5;
     scene.add(this.points);
   }
-  spawn(p, v, life, size, kind) {
+  spawn(p, v, life, size, kind, hue = 0) {
     const i = this.cursor; this.cursor = (this.cursor + 1) % this.max;
     this.pos[i * 3] = p.x; this.pos[i * 3 + 1] = p.y; this.pos[i * 3 + 2] = p.z;
     this.vel[i * 3] = v.x; this.vel[i * 3 + 1] = v.y; this.vel[i * 3 + 2] = v.z;
-    this.life[i] = this.maxLife[i] = life; this.base[i] = size; this.size[i] = size; this.kind[i] = kind; this.seed[i] = Math.random();
+    this.life[i] = this.maxLife[i] = life; this.base[i] = size; this.size[i] = size; this.kind[i] = kind; this.hue[i] = hue;
   }
   clear() { this.life.fill(0); this.size.fill(0); this.aSize.needsUpdate = true; }
 }
-const fx = new Particles(9000, true);     // izzó részecskék
-const smoke = new Particles(3500, false); // füst, por
-
-function fireColor(h, out) {   // h: 0 (hideg) … 1 (fehér izzás) → HDR szín
-  h = Math.max(0, Math.min(1, h));
-  let r, g, b;
+const fx = new Particles(6000, true);
+const smoke = new Particles(1500, false);
+const fc = [0, 0, 0];
+function fireColor(h, out) {
+  h = clamp(h, 0, 1); let r, g, b;
   if (h > 0.7) { const k = (h - 0.7) / 0.3; r = 1; g = 0.55 + 0.4 * k; b = 0.15 + 0.65 * k; }
   else if (h > 0.35) { const k = (h - 0.35) / 0.35; r = 0.85 + 0.15 * k; g = 0.18 + 0.37 * k; b = 0.03 + 0.12 * k; }
   else { const k = h / 0.35; r = 0.25 + 0.6 * k; g = 0.04 + 0.14 * k; b = 0.02 + 0.01 * k; }
-  const I = 0.6 + 2.6 * h;
-  out[0] = r * I; out[1] = g * I; out[2] = b * I;
-  return out;
+  const I = 0.6 + 2.6 * h; out[0] = r * I; out[1] = g * I; out[2] = b * I; return out;
 }
-const fc = [0, 0, 0];
-const GM = G_SURF * R * R;
-
-function updateParticles(sys, dt) {
-  const { pos, vel, col, size, base, life, maxLife, kind, seed } = sys;
-  const cx = EARTH_C.x, cy = EARTH_C.y, cz = EARTH_C.z;
-  for (let i = 0; i < sys.max; i++) {
+// kind: 0 tűz, 1 füst, 2 szikra, 3 hajtómű (hue: 0 = kék, 1 = vörös)
+function updateParticles(s, dt) {
+  const { pos, vel, col, size, base, life, maxLife, kind, hue } = s;
+  for (let i = 0; i < s.max; i++) {
     if (life[i] <= 0) { if (size[i] !== 0) size[i] = 0; continue; }
-    life[i] -= dt;
-    if (life[i] <= 0) { size[i] = 0; continue; }
-    const i3 = i * 3, i4 = i * 4;
-    const age = 1 - life[i] / maxLife[i], ageS = maxLife[i] - life[i];
-    let px = pos[i3], py = pos[i3 + 1], pz = pos[i3 + 2];
-    let vx = vel[i3], vy = vel[i3 + 1], vz = vel[i3 + 2];
-    const dx = px - cx, dy = py - cy, dz = pz - cz;
-    const r = Math.sqrt(dx * dx + dy * dy + dz * dz);
-    const nx = dx / r, ny = dy / r, nz = dz / r;
-    const k = kind[i];
-    if (k === 2) {               // kirepülő törmelék: gravitációs pálya
-      const a = -GM / (r * r);
-      vx += nx * a * dt; vy += ny * a * dt; vz += nz * a * dt;
-      if (r < R * 1.002) { life[i] = 0; size[i] = 0;
-        if (seed[i] < 0.25) fx.spawn(tmpV.set(px, py, pz), tmpV2.set(nx * 0.01, ny * 0.01, nz * 0.01), 0.6, base[i] * 2.5, 3);
-        continue; }
-      let temp = Math.exp(-ageS / 2.5);
-      const radV = vx * nx + vy * ny + vz * nz;
-      if (radV < 0 && r < R * 1.07) temp = Math.max(temp, 0.85 * sstep(R * 1.07, R * 1.0, r));  // visszalépési izzás
-      fireColor(temp, fc);
-      col[i4] = fc[0]; col[i4 + 1] = fc[1]; col[i4 + 2] = fc[2]; col[i4 + 3] = 0.12 + 0.88 * temp;
-      size[i] = base[i] * (0.45 + 0.8 * temp);
-    } else if (k === 0 || k === 5) {   // csóva-plazma / tűzgömb-láng
-      const drag = k === 0 ? 2.0 : 1.3;
-      vx *= 1 - drag * dt; vy *= 1 - drag * dt; vz *= 1 - drag * dt;
-      if (k === 5) { vx += nx * 0.06 * dt; vy += ny * 0.06 * dt; vz += nz * 0.06 * dt; }
-      fireColor(1 - age * (k === 0 ? 1.1 : 1.0), fc);
-      col[i4] = fc[0]; col[i4 + 1] = fc[1]; col[i4 + 2] = fc[2]; col[i4 + 3] = Math.pow(1 - age, 1.3);
-      size[i] = base[i] * (1 + age * (k === 0 ? 2.5 : 2.0));
-    } else if (k === 3) {             // szikra / becsapódó törmelék villanása
-      fireColor(1 - age, fc);
-      col[i4] = fc[0]; col[i4 + 1] = fc[1]; col[i4 + 2] = fc[2]; col[i4 + 3] = 1 - age;
-      size[i] = base[i] * (1 - age * 0.5);
-    } else {                          // füst (1: csóva, 4: gomba-felhő)
-      vx *= 1 - 0.5 * dt; vy *= 1 - 0.5 * dt; vz *= 1 - 0.5 * dt;
-      if (k === 4 && age < 0.5) { vx += nx * 0.012 * dt; vy += ny * 0.012 * dt; vz += nz * 0.012 * dt; }
-      const lit = 0.06 + 0.94 * Math.max(0, nx * SUN_DIR.x + ny * SUN_DIR.y + nz * SUN_DIR.z);
-      const base3 = k === 4 ? [0.32, 0.27, 0.22] : [0.45, 0.43, 0.42];
-      const glow = k === 4 ? Math.exp(-ageS / 3) * 0.8 : 0;
-      col[i4] = base3[0] * lit + glow; col[i4 + 1] = base3[1] * lit + glow * 0.35; col[i4 + 2] = base3[2] * lit + glow * 0.08;
-      col[i4 + 3] = (k === 4 ? 0.55 : 0.3) * sstep(0, 0.08, age) * (1 - sstep(0.6, 1, age));
-      size[i] = base[i] * (1 + age * (k === 4 ? 4 : 3));
+    life[i] -= dt; if (life[i] <= 0) { size[i] = 0; continue; }
+    const i3 = i * 3, i4 = i * 4, age = 1 - life[i] / maxLife[i], k = kind[i];
+    let drag = k === 2 ? 0.6 : k === 1 ? 1.2 : k === 3 ? 3 : 2.2;
+    vel[i3] *= 1 - drag * dt; vel[i3 + 1] *= 1 - drag * dt; vel[i3 + 2] *= 1 - drag * dt;
+    pos[i3] += vel[i3] * dt; pos[i3 + 1] += vel[i3 + 1] * dt; pos[i3 + 2] += (vel[i3 + 2] + (k === 3 ? 0 : WORLD_SPEED * 0.15)) * dt;
+    if (k === 0) { fireColor(1 - age * 1.1, fc); col[i4] = fc[0]; col[i4 + 1] = fc[1]; col[i4 + 2] = fc[2]; col[i4 + 3] = Math.pow(1 - age, 1.4); size[i] = base[i] * (1 + age * 2.2); }
+    else if (k === 2) { fireColor(1 - age * 0.8, fc); col[i4] = fc[0]; col[i4 + 1] = fc[1]; col[i4 + 2] = fc[2]; col[i4 + 3] = 1 - age; size[i] = base[i] * (1 - age * 0.6); }
+    else if (k === 3) {
+      const f = 1 - age;
+      if (hue[i] < 0.5) { col[i4] = 0.4 * f + 0.2; col[i4 + 1] = 0.7 * f + 0.3; col[i4 + 2] = 2.2; }
+      else { col[i4] = 2.2; col[i4 + 1] = 0.35 * f; col[i4 + 2] = 0.1; }
+      col[i4 + 3] = f * f; size[i] = base[i] * (1 - age * 0.5);
+    } else {
+      const lit = 0.25 + 0.5 * Math.max(0, SUN_DIR.y);
+      col[i4] = 0.4 * lit; col[i4 + 1] = 0.38 * lit; col[i4 + 2] = 0.36 * lit;
+      col[i4 + 3] = 0.45 * sstep(0, 0.1, age) * (1 - sstep(0.5, 1, age)); size[i] = base[i] * (1 + age * 3);
     }
-    px += vx * dt; py += vy * dt; pz += vz * dt;
-    pos[i3] = px; pos[i3 + 1] = py; pos[i3 + 2] = pz;
-    vel[i3] = vx; vel[i3 + 1] = vy; vel[i3 + 2] = vz;
   }
-  sys.aPos.needsUpdate = true; sys.aCol.needsUpdate = true; sys.aSize.needsUpdate = true;
+  s.aPos.needsUpdate = true; s.aCol.needsUpdate = true; s.aSize.needsUpdate = true;
+}
+
+// Repülés érzetét adó „űrpor” csíkok
+const dust = (() => {
+  const N = 700, pos = new Float32Array(N * 6);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
+  const m = new THREE.LineBasicMaterial({ color: 0x9fb8ff, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false });
+  const lines = new THREE.LineSegments(g, m); lines.frustumCulled = false; scene.add(lines);
+  const pts = [];
+  for (let i = 0; i < N; i++) pts.push(new THREE.Vector3(rand(-9, 9), rand(-4, 7), rand(-60, 4)));
+  return { pts, g, update(dt) {
+    for (let i = 0; i < N; i++) {
+      const p = pts[i]; p.z += WORLD_SPEED * dt;
+      if (p.z > 4) { p.set(rand(-9, 9), rand(-4, 7), -60); }
+      // a játékos közvetlen közelét üresen hagyjuk
+      if (Math.abs(p.x) < 0.5 && p.y > 1.0 && p.y < 2.2 && p.z > -0.6) p.x += p.x < 0 ? -1 : 1;
+      pos[i * 6] = p.x; pos[i * 6 + 1] = p.y; pos[i * 6 + 2] = p.z;
+      pos[i * 6 + 3] = p.x; pos[i * 6 + 4] = p.y; pos[i * 6 + 5] = p.z - 0.5;
+    }
+    g.attributes.position.needsUpdate = true;
+  } };
+})();
+
+// =====================================================================
+//  HAJÓMODELLEK (eredeti, procedurális dizájn)
+// =====================================================================
+function makePlayerShip() {
+  const ship = new THREE.Group();
+  const hull = new THREE.MeshStandardMaterial({ color: 0xd8dde4, metalness: 0.55, roughness: 0.35 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x2c333d, metalness: 0.6, roughness: 0.5 });
+  const accent = new THREE.MeshStandardMaterial({ color: 0xff7a1a, metalness: 0.3, roughness: 0.4, emissive: 0x401000 });
+  const glass = new THREE.MeshStandardMaterial({ color: 0x3aa0ff, metalness: 0.9, roughness: 0.08, emissive: 0x0a2a55 });
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.04, 0.24, 10).rotateX(-Math.PI / 2), hull);
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.09, 10).rotateX(-Math.PI / 2), hull); nose.position.z = -0.165;
+  const cockpit = new THREE.Mesh(new THREE.SphereGeometry(0.024, 16, 12), glass); cockpit.scale.set(0.85, 0.7, 1.8); cockpit.position.set(0, 0.022, -0.04);
+  ship.add(body, nose, cockpit);
+  // nyilazott szárnyak
+  const wShape = new THREE.Shape(); wShape.moveTo(0, -0.03); wShape.lineTo(0.17, 0.06); wShape.lineTo(0.17, 0.1); wShape.lineTo(0, 0.09); wShape.closePath();
+  const wGeo = new THREE.ExtrudeGeometry(wShape, { depth: 0.008, bevelEnabled: false }).rotateX(Math.PI / 2).translate(0, 0.004, 0);
+  for (const s of [1, -1]) {
+    const w = new THREE.Mesh(wGeo, hull); w.scale.x = s; w.position.z = 0.0; ship.add(w);
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.0095, 0.012), accent); stripe.position.set(0.1 * s, 0.004, 0.07); stripe.rotation.y = -0.45 * s; ship.add(stripe);
+    const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.12, 10).rotateX(-Math.PI / 2), dark); pod.position.set(0.17 * s, 0.004, 0.06); ship.add(pod);
+    const gun = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.08, 6).rotateX(-Math.PI / 2), dark); gun.position.set(0.17 * s, 0.004, -0.03); ship.add(gun);
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.05, 0.05), accent); fin.position.set(0.035 * s, 0.03, 0.09); fin.rotation.z = -0.3 * s; ship.add(fin);
+  }
+  const engine = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.026, 0.03, 12).rotateX(-Math.PI / 2), dark); engine.position.z = 0.13; ship.add(engine);
+  const glowMat = new THREE.SpriteMaterial({ map: GLOW_TEX, color: 0x66aaff, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const flames = [];
+  for (const [x, s] of [[0, 0.11], [0.17, 0.06], [-0.17, 0.06]]) {
+    const f = new THREE.Sprite(glowMat); f.position.set(x, x === 0 ? 0 : 0.004, x === 0 ? 0.15 : 0.125); f.scale.setScalar(s); f.userData.s = s; ship.add(f); flames.push(f);
+  }
+  ship.userData = { flames, guns: [new THREE.Vector3(0.17, 0.004, -0.08), new THREE.Vector3(-0.17, 0.004, -0.08)], engineLocal: new THREE.Vector3(0, 0, 0.16) };
+  return ship;
+}
+
+const enemyHullMat = new THREE.MeshStandardMaterial({ color: 0x3b1f24, metalness: 0.7, roughness: 0.35 });
+const enemyBladeMat = new THREE.MeshStandardMaterial({ color: 0x6d1a22, metalness: 0.5, roughness: 0.45, emissive: 0x200204 });
+const enemyGunnerMat = new THREE.MeshStandardMaterial({ color: 0x4a3a1c, metalness: 0.7, roughness: 0.35, emissive: 0x150a00 });
+const enemyGeoCache = {};
+const tipMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2, 0.25, 0.1), toneMapped: false });
+const eyeMats = [0xff2a10, 0xffaa20].map(c => new THREE.SpriteMaterial({ map: GLOW_TEX, color: c, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+function enemyGeos(type) {
+  if (enemyGeoCache[type]) return enemyGeoCache[type];
+  const s = type === 1 ? 1.35 : 1.0;
+  const bladeShape = new THREE.Shape(); bladeShape.moveTo(0, 0); bladeShape.lineTo(0.14 * s, 0.03 * s); bladeShape.lineTo(0.16 * s, -0.02 * s); bladeShape.lineTo(0.03 * s, -0.025 * s); bladeShape.closePath();
+  return (enemyGeoCache[type] = {
+    core: new THREE.IcosahedronGeometry(0.05 * s, 1),
+    blade: new THREE.ExtrudeGeometry(bladeShape, { depth: 0.01, bevelEnabled: false }).translate(0, 0, -0.005),
+    tip: new THREE.SphereGeometry(0.008 * s, 8, 6),
+  });
+}
+function makeEnemy(type) {
+  const g = new THREE.Group();
+  const s = type === 1 ? 1.35 : 1.0;
+  const G = enemyGeos(type);
+  const core = new THREE.Mesh(G.core, (type === 1 ? enemyGunnerMat : enemyHullMat).clone());
+  core.material.flatShading = true; core.scale.z = 1.4; g.add(core);
+  const blades = new THREE.Group();
+  const n = type === 1 ? 4 : 3;
+  for (let i = 0; i < n; i++) {
+    const b = new THREE.Mesh(G.blade, enemyBladeMat); b.rotation.z = (i / n) * Math.PI * 2; b.rotation.y = 0.35; blades.add(b);
+    const tip = new THREE.Mesh(G.tip, tipMat);
+    tip.position.set(Math.cos((i / n) * Math.PI * 2) * 0.15 * s, Math.sin((i / n) * Math.PI * 2) * 0.15 * s, 0); blades.add(tip);
+  }
+  g.add(blades);
+  const eye = new THREE.Sprite(eyeMats[type]);
+  eye.position.z = 0.06 * s; eye.scale.setScalar(0.09 * s); g.add(eye);
+  g.userData = { core, blades, eye, radius: 0.13 * s };
+  return g;
 }
 
 // =====================================================================
-//  PÁLYA ÉS GEOMETRIA
+//  JÁTÉKOS
 // =====================================================================
-function lonLatToLocal(lon, lat) {
-  const phi = (lon + 180) * D2R, th = (90 - lat) * D2R;
-  return new THREE.Vector3(-Math.cos(phi) * Math.sin(th), Math.cos(th), Math.sin(phi) * Math.sin(th));
+const origin = new THREE.Vector3(0, 1.25, -SHIP_DIST);   // a hajó mozgásterének közepe
+const ship = makePlayerShip(); scene.add(ship);
+const shipState = { pos: origin.clone(), vel: new THREE.Vector3(), hp: 100, alive: true, fireCd: 0, gunIdx: 0, missiles: 3, missileCd: 0, invuln: 0, shield: 0 };
+// pajzsbuborék találatkor
+const shieldMesh = new THREE.Mesh(new THREE.SphereGeometry(0.24, 24, 16), new THREE.MeshBasicMaterial({ color: 0x55aaff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+shieldMesh.scale.set(1.2, 0.5, 1); ship.add(shieldMesh);
+// célzó-irányzék a hajó előtt
+const reticle = new THREE.Mesh(new THREE.RingGeometry(0.03, 0.036, 32), new THREE.MeshBasicMaterial({ color: 0x66ff99, transparent: true, opacity: 0.7, depthWrite: false, toneMapped: false }));
+scene.add(reticle);
+// sérülés-vignetta a fej körül
+const hurtMesh = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 12), new THREE.MeshBasicMaterial({ color: 0xff0000, transparent: true, opacity: 0, side: THREE.BackSide, depthTest: false, depthWrite: false, toneMapped: false }));
+hurtMesh.renderOrder = 99; camera.add(hurtMesh);
+
+// =====================================================================
+//  LÖVEDÉKEK
+// =====================================================================
+const laserGeo = new THREE.CylinderGeometry(0.0045, 0.0045, 0.34, 6).rotateX(Math.PI / 2);
+const laserMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 1.6, 0.6), toneMapped: false });
+const boltGeo = new THREE.SphereGeometry(0.022, 10, 8);
+const boltMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.0, 0.35, 0.1), toneMapped: false });
+const missileGeo = new THREE.ConeGeometry(0.012, 0.06, 8).rotateX(-Math.PI / 2);
+const missileMat = new THREE.MeshStandardMaterial({ color: 0xdddddd, metalness: 0.6, roughness: 0.3, emissive: 0x332200 });
+const lasers = [], bolts = [], missiles = [], enemies = [];
+
+const glowMatCache = {};
+function makeGlowSprite(color, s) {
+  const m = glowMatCache[color] || (glowMatCache[color] = new THREE.SpriteMaterial({ map: GLOW_TEX, color, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  const sp = new THREE.Sprite(color === 0xffe0b0 ? m.clone() : m);   // a robbanás-villanások saját átlátszóságot kapnak
+  sp.scale.setScalar(s); return sp;
 }
-const IMPACT_LOCAL = lonLatToLocal(IMPACT_LON, IMPACT_LAT).normalize();
-const hdir = new THREE.Vector3(0.75, 0, 0.65).normalize();
-const cosLat = Math.cos(IMPACT_LAT * D2R);
-const N_IMPACT = new THREE.Vector3(hdir.x * cosLat, Math.sin(IMPACT_LAT * D2R), hdir.z * cosLat).normalize();
-const E_WORLD = EARTH_C.clone().addScaledVector(N_IMPACT, R);
-const THETA = Math.atan2(N_IMPACT.x, N_IMPACT.z) - Math.atan2(IMPACT_LOCAL.x, IMPACT_LOCAL.z);
-const rotAt = t => THETA - OMEGA * T_IMPACT + OMEGA * t;
-
-const PASS_POINT = new THREE.Vector3(0.85, 2.25, 0.35);       // itt húz el a fejed mellett
-const DIR_IN = E_WORLD.clone().sub(PASS_POINT).normalize();
-const START = PASS_POINT.clone().addScaledVector(DIR_IN, -7.5);
-const METEOR_VEL = E_WORLD.clone().sub(START).divideScalar(T_IMPACT);
-const IMPACT_ANGLE = Math.asin(-DIR_IN.dot(N_IMPACT)) / D2R;
-const DOWNRANGE = DIR_IN.clone().addScaledVector(N_IMPACT, -DIR_IN.dot(N_IMPACT)).normalize();
-const SIDE = new THREE.Vector3().crossVectors(N_IMPACT, DOWNRANGE).normalize();
-impactUniforms.impactDir.value.copy(IMPACT_LOCAL);
-
-meteor.position.copy(START);
-fireball.position.copy(IMPACT_LOCAL).multiplyScalar(R);
-fireball.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), IMPACT_LOCAL);
+function fireLaser() {
+  const local = ship.userData.guns[shipState.gunIdx]; shipState.gunIdx ^= 1;
+  const p = local.clone().applyMatrix4(ship.matrixWorld);
+  const dir = aimDirection(p);
+  const m = new THREE.Mesh(laserGeo, laserMat); m.position.copy(p);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), dir);
+  m.add(makeGlowSprite(0x55ff88, 0.07));
+  scene.add(m);
+  lasers.push({ mesh: m, vel: dir.multiplyScalar(LASER_SPEED), life: 1.8, prev: p.clone() });
+  for (let i = 0; i < 4; i++) fx.spawn(p, tmpV.set(rand(-.3, .3), rand(-.3, .3), rand(-1, 0)), 0.12, 0.02, 3, 0);
+  audio.laser(p, false);
+  haptic('right', 0.25, 30);
+}
+function aimDirection(from) {   // enyhe célrásegítés a legközelebbi, előtted lévő ellenfélre
+  let best = null, bestDot = Math.cos(7 * D2R);
+  for (const e of enemies) {
+    if (e.dead) continue;
+    const d = tmpV.copy(e.mesh.position).sub(from); if (d.z > -0.3) continue;
+    const dot = d.normalize().z * -1;
+    if (dot > bestDot) { bestDot = dot; best = e; }
+  }
+  if (!best) return new THREE.Vector3(0, 0, -1);
+  // előretartás a mozgó célpontra
+  const tHit = best.mesh.position.distanceTo(from) / LASER_SPEED;
+  return tmpV2.copy(best.mesh.position).addScaledVector(best.vel, tHit).sub(from).normalize().clone();
+}
+function fireMissile() {
+  if (shipState.missiles <= 0 || shipState.missileCd > 0) return;
+  shipState.missiles--; shipState.missileCd = 0.6;
+  const p = tmpV.set(0, -0.02, -0.05).applyMatrix4(ship.matrixWorld).clone();
+  const m = new THREE.Mesh(missileGeo, missileMat); m.position.copy(p); m.add(makeGlowSprite(0xffaa55, 0.06).translateZ(0.04));
+  scene.add(m);
+  // célpont: a legközelebbi ellenfél
+  let target = null, bd = 1e9;
+  for (const e of enemies) { if (e.dead) continue; const d = e.mesh.position.distanceTo(p); if (d < bd && e.mesh.position.z < p.z) { bd = d; target = e; } }
+  missiles.push({ mesh: m, vel: new THREE.Vector3(0, 0.6, -3), target, life: 6 });
+  audio.missile(p);
+  haptic('right', 0.6, 80);
+}
+function enemyFire(e) {
+  const p = e.mesh.position.clone().add(tmpV.set(0, 0, 0.08));
+  const lead = tmpV2.copy(shipState.pos).addScaledVector(shipState.vel, 0.4);
+  const dir = lead.sub(p).normalize();
+  const spd = 5.5 + difficulty() * 1.5;
+  const m = new THREE.Mesh(boltGeo, boltMat); m.position.copy(p); m.add(makeGlowSprite(0xff5520, 0.12));
+  scene.add(m);
+  bolts.push({ mesh: m, vel: dir.multiplyScalar(spd), life: 6 });
+  audio.laser(p, true);
+}
 
 // =====================================================================
-//  HANG (Web Audio, térbeli HRTF)
+//  ELLENFELEK ÉS HULLÁMOK
+// =====================================================================
+const game = { state: 'ready', score: 0, kills: 0, wave: 1, time: 0, spawnT: 0, waveKills: 0, high: +(localStorage.getItem('orbit_high') || 0), msg: '', msgT: 0, overT: 0 };
+const difficulty = () => Math.min(3, (game.wave - 1) * 0.35);
+const killsPerWave = () => 8 + game.wave * 4;
+
+function spawnEnemy() {
+  const r = Math.random();
+  const type = game.wave >= 2 && r < 0.25 + 0.05 * game.wave ? 1 : 0;
+  const mesh = makeEnemy(type);
+  const start = new THREE.Vector3(origin.x + rand(-4, 4), origin.y + rand(-1.8, 2.5), SPAWN_Z + rand(-4, 0));
+  mesh.position.copy(start); scene.add(mesh);
+  const e = { mesh, type, hp: type === 1 ? 4 : 1, t: 0, phase: rand(0, 6.28), dead: false, vel: new THREE.Vector3(), hitFlash: 0,
+    fireT: rand(0.8, 2), stopZ: rand(-10, -6.5), holdT: rand(4, 7), state: 0,
+    speed: (type === 1 ? 9 : 7.5 + rand(0, 2.5)) * (1 + difficulty() * 0.2),
+    aim: new THREE.Vector3(origin.x + rand(-BOX_X, BOX_X), origin.y + rand(-BOX_Y, BOX_Y), 0),
+    weave: rand(0.4, 1.0), weaveF: rand(1.2, 2.4) };
+  enemies.push(e);
+}
+function updateEnemy(e, dt) {
+  e.t += dt;
+  const p = e.mesh.position;
+  if (e.type === 0) {
+    // Portyázó: kígyózva a játékos felé repül, közelről lő egyet-kettőt
+    const toAim = tmpV.set(e.aim.x - p.x, e.aim.y - p.y, 0);
+    const steer = 0.6 * sstep(-45, -8, p.z);
+    e.vel.set(toAim.x * steer + Math.cos(e.t * e.weaveF + e.phase) * e.weave, toAim.y * steer + Math.sin(e.t * e.weaveF * 1.3 + e.phase) * e.weave * 0.6, e.speed);
+    e.fireT -= dt;
+    if (e.fireT <= 0 && p.z > -22 && p.z < -5) { enemyFire(e); e.fireT = rand(1.6, 2.8) - difficulty() * 0.3; }
+  } else {
+    // Ágyúnaszád: megáll előtted, oldalazva tüzel, aztán elhúz
+    if (e.state === 0) { e.vel.set((e.aim.x - p.x) * 0.4, (e.aim.y + 0.3 - p.y) * 0.4, e.speed * sstep(e.stopZ, e.stopZ - 10, p.z) + 0.2); if (p.z > e.stopZ - 0.2) e.state = 1; }
+    else if (e.state === 1) {
+      e.vel.set(Math.cos(e.t * 0.9 + e.phase) * 1.4, Math.sin(e.t * 0.7) * 0.4, 0);
+      e.holdT -= dt; e.fireT -= dt;
+      if (e.fireT <= 0) { enemyFire(e); if (Math.random() < 0.4 + difficulty() * 0.15) setTimeout(() => !e.dead && game.state === 'play' && enemyFire(e), 160); e.fireT = rand(0.9, 1.5) - difficulty() * 0.15; }
+      if (e.holdT <= 0) e.state = 2;
+    } else e.vel.set(e.vel.x * 0.98, e.vel.y + dt * 2, Math.min(e.vel.z + dt * 10, 14));
+  }
+  p.addScaledVector(e.vel, dt);
+  e.mesh.userData.blades.rotation.z += dt * (e.type === 1 ? 1.2 : 4);
+  e.mesh.rotation.z = -e.vel.x * 0.25;
+  e.mesh.lookAt(tmpV.copy(p).add(tmpV2.set(-e.vel.x * 0.15, -e.vel.y * 0.15, 3)));
+  e.hitFlash = Math.max(0, e.hitFlash - dt * 6);
+  e.mesh.userData.core.material.emissive.setRGB(e.hitFlash * 3, e.hitFlash * 2, e.hitFlash * 2);
+  e.mesh.userData.eye.scale.setScalar((e.type === 1 ? 0.12 : 0.09) * (1 + 0.25 * Math.sin(e.t * 10)));
+  if (Math.random() < dt * 30) fx.spawn(tmpV.set(0, 0, -0.07).applyMatrix4(e.mesh.matrixWorld), tmpV2.set(0, 0, -0.5), 0.25, 0.035, 3, 1);
+  if (p.z > 3 || p.y > 9) removeEnemy(e, false);
+}
+function removeEnemy(e, explode) {
+  if (e.dead) return; e.dead = true;
+  scene.remove(e.mesh); e.mesh.userData.core.material.dispose();
+  if (explode) {
+    explosion(e.mesh.position, e.type === 1 ? 1.5 : 1.0);
+    game.kills++; game.waveKills++;
+    game.score += (e.type === 1 ? 250 : 100) * game.wave;
+    if (game.waveKills >= killsPerWave()) nextWave();
+  }
+}
+function nextWave() {
+  game.wave++; game.waveKills = 0;
+  shipState.hp = Math.min(100, shipState.hp + 25);
+  shipState.missiles = Math.min(6, shipState.missiles + 2);
+  showMsg(`${game.wave}. HULLÁM  ·  +25 páncél  ·  +2 rakéta`);
+  audio.waveUp();
+}
+function showMsg(m) { game.msg = m; game.msgT = 3; }
+
+// =====================================================================
+//  ROBBANÁSOK
+// =====================================================================
+const flashPool = [];
+for (let i = 0; i < 8; i++) { const s = makeGlowSprite(0xffe0b0, 0.1); s.visible = false; s.renderOrder = 7; scene.add(s); flashPool.push({ s, t: 9 }); }
+const boomLight = new THREE.PointLight(0xff8a3a, 0, 6, 2); scene.add(boomLight);
+const debrisGeo = new THREE.TetrahedronGeometry(0.018, 0);
+const debris = [];
+function explosion(p, scale = 1) {
+  const f = flashPool.find(x => x.t > 0.6) || flashPool[0];
+  f.t = 0; f.scale = scale; f.s.position.copy(p); f.s.visible = true;
+  boomLight.position.copy(p); boomLight.intensity = 25 * scale;
+  for (let i = 0; i < 140 * scale; i++) {
+    const v = tmpV.set(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize().multiplyScalar(rand(0.2, 1.4) * scale);
+    fx.spawn(p, v, rand(0.4, 1.1), rand(0.04, 0.09) * scale, 0);
+  }
+  for (let i = 0; i < 50 * scale; i++) {
+    const v = tmpV.set(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize().multiplyScalar(rand(1.5, 4));
+    fx.spawn(p, v, rand(0.4, 1.2), rand(0.01, 0.02), 2);
+  }
+  for (let i = 0; i < 18 * scale; i++) {
+    const v = tmpV.set(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize().multiplyScalar(rand(0.1, 0.4));
+    smoke.spawn(p, v, rand(1.5, 3), rand(0.06, 0.1) * scale, 1);
+  }
+  for (let i = 0; i < 6 * scale; i++) {
+    const m = new THREE.Mesh(debrisGeo, i % 2 ? enemyBladeMat : enemyHullMat); m.position.copy(p); scene.add(m);
+    debris.push({ m, v: new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize().multiplyScalar(rand(0.8, 2.2)), w: new THREE.Vector3(rand(-9, 9), rand(-9, 9), rand(-9, 9)), life: rand(1.2, 2.5) });
+  }
+  audio.explode(p, scale);
+}
+
+// =====================================================================
+//  HANG (Web Audio API, hangfájlok nélkül, térbeli)
 // =====================================================================
 const audio = {
-  ctx: null, master: null, noise: null, meteorGain: null, meteorFilter: null, panner: null,
+  ctx: null, master: null, noise: null, engGain: null, engFilter: null,
   init() {
     if (this.ctx) { this.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     const ctx = this.ctx = new AC();
-    this.master = ctx.createGain(); this.master.gain.value = 0.9;
+    this.master = ctx.createGain(); this.master.gain.value = 0.8;
     const comp = ctx.createDynamicsCompressor(); this.master.connect(comp); comp.connect(ctx.destination);
-    const len = ctx.sampleRate * 3, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
-    let last = 0; for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; last = (last + 0.02 * w) / 1.02; d[i] = w * 0.5 + last * 3; }
+    const len = ctx.sampleRate * 2, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     this.noise = buf;
-    // folyamatos meteor-zúgás
+    // hajtómű-zúgás
     const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
-    this.meteorFilter = ctx.createBiquadFilter(); this.meteorFilter.type = 'bandpass'; this.meteorFilter.frequency.value = 200; this.meteorFilter.Q.value = 0.8;
-    this.meteorGain = ctx.createGain(); this.meteorGain.gain.value = 0;
-    this.panner = ctx.createPanner(); this.panner.panningModel = 'HRTF'; this.panner.distanceModel = 'inverse'; this.panner.refDistance = 0.8; this.panner.rolloffFactor = 1.2;
-    src.connect(this.meteorFilter); this.meteorFilter.connect(this.meteorGain); this.meteorGain.connect(this.panner); this.panner.connect(this.master);
-    src.start();
+    this.engFilter = ctx.createBiquadFilter(); this.engFilter.type = 'lowpass'; this.engFilter.frequency.value = 160;
+    this.engGain = ctx.createGain(); this.engGain.gain.value = 0.0;
+    const hum = ctx.createOscillator(); hum.type = 'sawtooth'; hum.frequency.value = 55;
+    const humF = ctx.createBiquadFilter(); humF.type = 'lowpass'; humF.frequency.value = 120;
+    const humG = ctx.createGain(); humG.gain.value = 0.15;
+    src.connect(this.engFilter); this.engFilter.connect(this.engGain);
+    hum.connect(humF); humF.connect(humG); humG.connect(this.engGain);
+    this.engGain.connect(this.master); src.start(); hum.start();
+    this.hum = hum;
   },
-  setPos(node, p) { if (node.positionX) { node.positionX.value = p.x; node.positionY.value = p.y; node.positionZ.value = p.z; } else node.setPosition(p.x, p.y, p.z); },
-  updateListener(pos, quat) {
+  panner(p, ref = 1) {
+    const pn = this.ctx.createPanner(); pn.panningModel = 'HRTF'; pn.distanceModel = 'inverse'; pn.refDistance = ref; pn.rolloffFactor = 1;
+    if (pn.positionX) { pn.positionX.value = p.x; pn.positionY.value = p.y; pn.positionZ.value = p.z; } else pn.setPosition(p.x, p.y, p.z);
+    pn.connect(this.master); return pn;
+  },
+  listener(pos, quat) {
     if (!this.ctx) return; const L = this.ctx.listener;
-    const f = tmpV2.set(0, 0, -1).applyQuaternion(quat), u = new THREE.Vector3(0, 1, 0).applyQuaternion(quat);
-    if (L.positionX) { L.positionX.value = pos.x; L.positionY.value = pos.y; L.positionZ.value = pos.z;
-      L.forwardX.value = f.x; L.forwardY.value = f.y; L.forwardZ.value = f.z; L.upX.value = u.x; L.upY.value = u.y; L.upZ.value = u.z; }
+    const f = tmpV3.set(0, 0, -1).applyQuaternion(quat), u = new THREE.Vector3(0, 1, 0).applyQuaternion(quat);
+    if (L.positionX) { L.positionX.value = pos.x; L.positionY.value = pos.y; L.positionZ.value = pos.z; L.forwardX.value = f.x; L.forwardY.value = f.y; L.forwardZ.value = f.z; L.upX.value = u.x; L.upY.value = u.y; L.upZ.value = u.z; }
     else { L.setPosition(pos.x, pos.y, pos.z); L.setOrientation(f.x, f.y, f.z, u.x, u.y, u.z); }
   },
-  meteor(p, heat, on) {
-    if (!this.ctx) return; this.setPos(this.panner, p);
-    const now = this.ctx.currentTime;
-    this.meteorGain.gain.setTargetAtTime(on ? 0.25 + heat * 1.4 : 0, now, 0.08);
-    this.meteorFilter.frequency.setTargetAtTime(180 + heat * 900, now, 0.1);
+  engine(on, thrust) {
+    if (!this.ctx) return; const n = this.ctx.currentTime;
+    this.engGain.gain.setTargetAtTime(on ? 0.18 + thrust * 0.12 : 0, n, 0.15);
+    this.engFilter.frequency.setTargetAtTime(140 + thrust * 260, n, 0.1);
+    this.hum.frequency.setTargetAtTime(52 + thrust * 14, n, 0.2);
   },
-  boom(p) {
-    if (!this.ctx) return; const ctx = this.ctx, now = ctx.currentTime;
-    const pan = ctx.createPanner(); pan.panningModel = 'HRTF'; pan.refDistance = 3; this.setPos(pan, p); pan.connect(this.master);
-    // mély dörrenés
-    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(70, now); o.frequency.exponentialRampToValueAtTime(22, now + 3.5);
-    const og = ctx.createGain(); og.gain.setValueAtTime(0.0001, now); og.gain.exponentialRampToValueAtTime(1.4, now + 0.03); og.gain.exponentialRampToValueAtTime(0.001, now + 7);
-    o.connect(og); og.connect(pan); o.start(now); o.stop(now + 7.5);
-    // robbanás-zaj
-    const n = ctx.createBufferSource(); n.buffer = this.noise; n.loop = true;
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(2500, now); lp.frequency.exponentialRampToValueAtTime(70, now + 6);
-    const ng = ctx.createGain(); ng.gain.setValueAtTime(0.0001, now); ng.gain.exponentialRampToValueAtTime(1.6, now + 0.02); ng.gain.exponentialRampToValueAtTime(0.001, now + 10);
-    n.connect(lp); lp.connect(ng); ng.connect(pan); n.start(now); n.stop(now + 10.5);
-    // hosszú morajlás
-    const m = ctx.createBufferSource(); m.buffer = this.noise; m.loop = true;
-    const mlp = ctx.createBiquadFilter(); mlp.type = 'lowpass'; mlp.frequency.value = 90;
-    const mg = ctx.createGain(); mg.gain.setValueAtTime(0.0001, now); mg.gain.exponentialRampToValueAtTime(0.9, now + 1.5); mg.gain.exponentialRampToValueAtTime(0.001, now + 30);
-    m.connect(mlp); mlp.connect(mg); mg.connect(this.master); m.start(now); m.stop(now + 31);
-    // pattogás (visszahulló törmelék)
-    for (let i = 0; i < 40; i++) {
-      const t0 = now + 0.3 + Math.random() * 6;
-      const c = ctx.createBufferSource(); c.buffer = this.noise;
-      const hp = ctx.createBiquadFilter(); hp.type = 'bandpass'; hp.frequency.value = 800 + Math.random() * 2500; hp.Q.value = 2;
-      const cg = ctx.createGain(); cg.gain.setValueAtTime(0.0001, t0); cg.gain.exponentialRampToValueAtTime(0.25 * Math.random() + 0.05, t0 + 0.005); cg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.08 + Math.random() * 0.15);
-      c.connect(hp); hp.connect(cg); cg.connect(pan); c.start(t0, Math.random() * 2); c.stop(t0 + 0.3);
+  laser(p, enemy) {
+    if (!this.ctx) return; const c = this.ctx, n = c.currentTime, out = this.panner(p, enemy ? 1.5 : 0.8);
+    const g = c.createGain(); g.connect(out);
+    // 1) éles kattanás: szűrt zaj ~20 ms
+    const ns = c.createBufferSource(); ns.buffer = this.noise;
+    const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = enemy ? 1500 : 3000;
+    const ng = c.createGain(); ng.gain.setValueAtTime(enemy ? 0.25 : 0.35, n); ng.gain.exponentialRampToValueAtTime(0.001, n + 0.02);
+    ns.connect(hp); hp.connect(ng); ng.connect(g); ns.start(n, Math.random()); ns.stop(n + 0.03);
+    // 2) fűrész + négyszög, gyorsan eső hangmagasság → „píjú”
+    const f0 = enemy ? 900 : 1900, f1 = enemy ? 140 : 260, dur = enemy ? 0.28 : 0.17;
+    for (const [type, mul, vol] of [['sawtooth', 1, 0.16], ['square', 0.502, 0.08]]) {
+      const o = c.createOscillator(); o.type = type;
+      o.frequency.setValueAtTime(f0 * mul, n); o.frequency.exponentialRampToValueAtTime(f1 * mul, n + dur);
+      const og = c.createGain(); og.gain.setValueAtTime(0.0001, n); og.gain.exponentialRampToValueAtTime(vol, n + 0.004); og.gain.exponentialRampToValueAtTime(0.0008, n + dur);
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(7000, n); lp.frequency.exponentialRampToValueAtTime(900, n + dur);
+      o.connect(lp); lp.connect(og); og.connect(g); o.start(n); o.stop(n + dur + 0.02);
     }
+  },
+  missile(p) {
+    if (!this.ctx) return; const c = this.ctx, n = c.currentTime, out = this.panner(p);
+    const ns = c.createBufferSource(); ns.buffer = this.noise; ns.loop = true;
+    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.5; bp.frequency.setValueAtTime(400, n); bp.frequency.exponentialRampToValueAtTime(2500, n + 0.8);
+    const g = c.createGain(); g.gain.setValueAtTime(0.5, n); g.gain.exponentialRampToValueAtTime(0.001, n + 1.2);
+    ns.connect(bp); bp.connect(g); g.connect(out); ns.start(n); ns.stop(n + 1.3);
+  },
+  explode(p, scale) {
+    if (!this.ctx) return; const c = this.ctx, n = c.currentTime, out = this.panner(p, 2);
+    const o = c.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(110, n); o.frequency.exponentialRampToValueAtTime(30, n + 0.6);
+    const og = c.createGain(); og.gain.setValueAtTime(0.0001, n); og.gain.exponentialRampToValueAtTime(0.9 * scale, n + 0.01); og.gain.exponentialRampToValueAtTime(0.001, n + 0.9);
+    o.connect(og); og.connect(out); o.start(n); o.stop(n + 1);
+    const ns = c.createBufferSource(); ns.buffer = this.noise; ns.loop = true;
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(4000, n); lp.frequency.exponentialRampToValueAtTime(120, n + 1.2);
+    const ng = c.createGain(); ng.gain.setValueAtTime(0.0001, n); ng.gain.exponentialRampToValueAtTime(0.8 * scale, n + 0.01); ng.gain.exponentialRampToValueAtTime(0.001, n + 1.4 * scale);
+    ns.connect(lp); lp.connect(ng); ng.connect(out); ns.start(n, Math.random()); ns.stop(n + 1.6 * scale);
+  },
+  hit() {
+    if (!this.ctx) return; const c = this.ctx, n = c.currentTime;
+    const o = c.createOscillator(); o.type = 'square'; o.frequency.setValueAtTime(220, n); o.frequency.exponentialRampToValueAtTime(60, n + 0.25);
+    const g = c.createGain(); g.gain.setValueAtTime(0.3, n); g.gain.exponentialRampToValueAtTime(0.001, n + 0.3);
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1200;
+    o.connect(lp); lp.connect(g); g.connect(this.master); o.start(n); o.stop(n + 0.32);
+  },
+  waveUp() {
+    if (!this.ctx) return; const c = this.ctx, n = c.currentTime;
+    [523, 659, 784, 1046].forEach((f, i) => {
+      const o = c.createOscillator(); o.type = 'triangle'; o.frequency.value = f;
+      const g = c.createGain(); g.gain.setValueAtTime(0.0001, n + i * 0.09); g.gain.exponentialRampToValueAtTime(0.18, n + i * 0.09 + 0.01); g.gain.exponentialRampToValueAtTime(0.001, n + i * 0.09 + 0.35);
+      o.connect(g); g.connect(this.master); o.start(n + i * 0.09); o.stop(n + i * 0.09 + 0.4);
+    });
   },
 };
 
-function haptic(intensity, ms) {
+// =====================================================================
+//  BEMENET (Quest kontrollerek + billentyűzet)
+// =====================================================================
+const keys = {};
+window.addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Space') e.preventDefault(); if (e.code === 'Enter' && game.state === 'over') startGame(); });
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+const input = { mx: 0, my: 0, fire: false, missile: false, recenter: false, any: false };
+const prevBtn = {};
+function readInput() {
+  input.mx = 0; input.my = 0; input.fire = false; input.missile = false; input.recenter = false; input.any = false;
+  if (keys.KeyA || keys.ArrowLeft) input.mx -= 1; if (keys.KeyD || keys.ArrowRight) input.mx += 1;
+  if (keys.KeyW || keys.ArrowUp) input.my += 1; if (keys.KeyS || keys.ArrowDown) input.my -= 1;
+  if (keys.Space) input.fire = true;
+  if (keys.KeyE && !prevBtn.kE) input.missile = true; prevBtn.kE = keys.KeyE;
+  const s = renderer.xr.getSession();
+  if (s) for (const src of s.inputSources) {
+    const gp = src.gamepad; if (!gp) continue;
+    const h = src.handedness;
+    const ax = gp.axes.length >= 4 ? [gp.axes[2], gp.axes[3]] : [gp.axes[0] || 0, gp.axes[1] || 0];
+    const dz = v => Math.abs(v) < 0.12 ? 0 : v;
+    const pressed = i => gp.buttons[i] && gp.buttons[i].pressed;
+    if (h === 'left' || (h !== 'right' && !input.any)) { input.mx += dz(ax[0]); input.my -= dz(ax[1]); }
+    if (h === 'left' && pressed(0)) input.fire = true;               // bal ravasz is lő
+    if (h === 'right') {
+      if (pressed(0)) input.fire = true;
+      if (pressed(1) && !prevBtn.rg) input.missile = true; prevBtn.rg = pressed(1);
+      // jobb kar is mozgathatja, ha a bal kar nincs használva
+      if (Math.abs(dz(ax[0])) + Math.abs(dz(ax[1])) > 0 && input.mx === 0 && input.my === 0) { input.mx += dz(ax[0]); input.my -= dz(ax[1]); }
+    }
+    if (h === 'left' && pressed(1) && !prevBtn.lg) input.missile = true; if (h === 'left') prevBtn.lg = pressed(1);
+    const b5 = pressed(5); if (b5 && !prevBtn[h + '5']) input.recenter = true; prevBtn[h + '5'] = b5;
+    if (pressed(0) || pressed(4)) input.any = true;
+  }
+  input.mx = clamp(input.mx, -1, 1); input.my = clamp(input.my, -1, 1);
+}
+function haptic(hand, intensity, ms) {
   const s = renderer.xr.getSession(); if (!s) return;
-  for (const src of s.inputSources) { const h = src.gamepad && src.gamepad.hapticActuators && src.gamepad.hapticActuators[0]; if (h && h.pulse) h.pulse(intensity, ms); }
+  for (const src of s.inputSources) {
+    if (hand !== 'both' && src.handedness !== hand) continue;
+    const a = src.gamepad && src.gamepad.hapticActuators && src.gamepad.hapticActuators[0];
+    if (a && a.pulse) a.pulse(intensity, ms);
+  }
 }
 
 // =====================================================================
-//  INFÓ-PANEL A VR-TÉRBEN
+//  HUD PANEL A VR-TÉRBEN
 // =====================================================================
-const panelCanvas = document.createElement('canvas'); panelCanvas.width = 1024; panelCanvas.height = 600;
-const panelCtx = panelCanvas.getContext('2d');
-const panelTex = new THREE.CanvasTexture(panelCanvas); panelTex.colorSpace = THREE.SRGBColorSpace; panelTex.anisotropy = 4;
-const panel = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.645), new THREE.MeshBasicMaterial({ map: panelTex, transparent: true, toneMapped: false }));
-panel.position.set(-1.45, 1.05, -2.1); panel.lookAt(0, 1.5, 0.2);
-scene.add(panel);
-let lastPanelKey = '';
-function drawPanel(phase, line2) {
-  const key = phase + '|' + line2 + '|' + slowUser;
-  if (key === lastPanelKey) return; lastPanelKey = key;
-  const g = panelCtx; g.clearRect(0, 0, 1024, 600);
-  g.fillStyle = 'rgba(8,14,26,0.78)'; g.strokeStyle = 'rgba(140,180,255,0.5)'; g.lineWidth = 3;
-  g.beginPath(); g.roundRect(6, 6, 1012, 588, 24); g.fill(); g.stroke();
-  g.fillStyle = '#fff'; g.font = '600 44px system-ui, Arial'; g.fillText('☄ Meteor becsapódás', 36, 70);
-  g.fillStyle = '#ffb36b'; g.font = '600 38px system-ui, Arial'; g.fillText(phase, 36, 135);
-  g.fillStyle = '#e6edf5'; g.font = '32px system-ui, Arial'; g.fillText(line2, 36, 185);
-  g.fillStyle = '#a9bdd3'; g.font = '27px system-ui, Arial';
-  const lines = [
-    `Helyszín: Yucatán-félsziget (Chicxulub-kráter helye)`,
-    `Becsapódási szög: ${IMPACT_ANGLE.toFixed(0)}° a horizonthoz · sebesség ≈ 20 km/s`,
-    `Test átmérője ≈ ${(METEOR_R * 2 * KM_PER_M).toFixed(0)} km (látványhoz nagyítva; a valódi ~10 km)`,
-    `Lépték: 1 m ≈ ${KM_PER_M.toFixed(0)} km · a Föld forgása gyorsítva`,
-  ];
-  lines.forEach((l, i) => g.fillText(l, 36, 250 + i * 42));
-  g.fillStyle = '#8fd18f'; g.font = '28px system-ui, Arial';
-  g.fillText('Ravasz: újraindítás   ·   Markolat: lassítás ' + (slowUser ? '(BE)' : '(KI)'), 36, 445);
-  g.fillStyle = '#6f8399'; g.font = '24px system-ui, Arial';
-  g.fillText('A meteor mögötted, jobbról felülről érkezik – fordulj meg!', 36, 500);
-  g.fillText('A hang térbeli: hallod, merről jön.', 36, 535);
-  panelTex.needsUpdate = true;
+const hudCanvas = document.createElement('canvas'); hudCanvas.width = 1024; hudCanvas.height = 256;
+const hudCtx = hudCanvas.getContext('2d');
+const hudTex = new THREE.CanvasTexture(hudCanvas); hudTex.colorSpace = THREE.SRGBColorSpace; hudTex.anisotropy = 4;
+const hud = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.25), new THREE.MeshBasicMaterial({ map: hudTex, transparent: true, toneMapped: false, depthWrite: false }));
+hud.renderOrder = 20; scene.add(hud);
+const msgCanvas = document.createElement('canvas'); msgCanvas.width = 1024; msgCanvas.height = 384;
+const msgCtx = msgCanvas.getContext('2d');
+const msgTex = new THREE.CanvasTexture(msgCanvas); msgTex.colorSpace = THREE.SRGBColorSpace;
+const msgPanel = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.45), new THREE.MeshBasicMaterial({ map: msgTex, transparent: true, toneMapped: false, depthWrite: false, depthTest: false }));
+msgPanel.renderOrder = 21; scene.add(msgPanel);
+let hudKey = '', msgKey = '';
+function placeHud() {
+  hud.position.set(origin.x, origin.y + BOX_Y + 0.45, origin.z - 0.9); hud.lookAt(origin.x, origin.y + 0.35, origin.z + SHIP_DIST);
+  msgPanel.position.set(origin.x, origin.y + 0.35, origin.z - 0.8); msgPanel.lookAt(origin.x, origin.y + 0.35, origin.z + SHIP_DIST);
+}
+function drawHud() {
+  const hp = Math.max(0, Math.round(shipState.hp));
+  const key = [game.score, hp, game.wave, shipState.missiles, game.waveKills, game.high].join('|');
+  if (key === hudKey) return; hudKey = key;
+  const g = hudCtx; g.clearRect(0, 0, 1024, 256);
+  g.fillStyle = 'rgba(6,12,24,0.6)'; g.strokeStyle = 'rgba(120,200,255,0.55)'; g.lineWidth = 3;
+  g.beginPath(); g.roundRect(4, 4, 1016, 248, 22); g.fill(); g.stroke();
+  g.font = '600 46px system-ui, Arial'; g.fillStyle = '#ffffff'; g.fillText(`PONT ${game.score.toLocaleString('hu-HU')}`, 32, 66);
+  g.fillStyle = '#ffb36b'; g.textAlign = 'right'; g.fillText(`${game.wave}. HULLÁM`, 990, 66); g.textAlign = 'left';
+  g.font = '30px system-ui, Arial'; g.fillStyle = '#a9bdd3'; g.fillText('PÁNCÉL', 32, 128);
+  g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(170, 102, 500, 32);
+  g.fillStyle = hp > 50 ? '#55e08a' : hp > 25 ? '#ffc24a' : '#ff4a3a'; g.fillRect(170, 102, 5 * hp, 32);
+  g.fillStyle = '#a9bdd3'; g.fillText(`RAKÉTA ${'▲'.repeat(shipState.missiles)}`, 700, 128);
+  const prog = game.waveKills / killsPerWave();
+  g.fillText('HULLÁM', 32, 190); g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(170, 166, 500, 18);
+  g.fillStyle = '#6fb6ff'; g.fillRect(170, 166, 500 * prog, 18);
+  g.fillStyle = '#7f93a8'; g.font = '26px system-ui, Arial'; g.fillText(`Rekord: ${game.high.toLocaleString('hu-HU')}`, 700, 190);
+  hudTex.needsUpdate = true;
+}
+function drawMsg(title, sub, sub2 = '') {
+  const key = title + sub + sub2; if (key === msgKey) return; msgKey = key;
+  const g = msgCtx; g.clearRect(0, 0, 1024, 384);
+  if (title || sub) {
+    g.textAlign = 'center';
+    g.shadowColor = 'rgba(0,0,0,0.9)'; g.shadowBlur = 16;
+    g.font = '700 84px system-ui, Arial'; g.fillStyle = '#ffffff'; g.fillText(title, 512, 140);
+    g.font = '40px system-ui, Arial'; g.fillStyle = '#ffcf8a'; g.fillText(sub, 512, 220);
+    g.font = '32px system-ui, Arial'; g.fillStyle = '#a9d0ff'; g.fillText(sub2, 512, 285);
+    g.shadowBlur = 0; g.textAlign = 'left';
+  }
+  msgTex.needsUpdate = true;
 }
 
 // =====================================================================
-//  VEZÉRLŐK
+//  JÁTÉKMENET
 // =====================================================================
-let slowUser = false;
-const ctrlFactory = new XRControllerModelFactory();
-for (let i = 0; i < 2; i++) {
-  const c = renderer.xr.getController(i);
-  c.addEventListener('selectstart', () => restart());
-  c.addEventListener('squeezestart', () => { slowUser = !slowUser; });
-  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -0.4)]),
-    new THREE.LineBasicMaterial({ color: 0x88bbff, transparent: true, opacity: 0.5 }));
-  c.add(line); scene.add(c);
-  const grip = renderer.xr.getControllerGrip(i);
-  grip.add(ctrlFactory.createControllerModel(grip)); scene.add(grip);
+const viewerPos = new THREE.Vector3(), viewerQuat = new THREE.Quaternion();
+let needCalib = true;
+function calibrate() {
+  const cam = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera;
+  cam.getWorldPosition(viewerPos);
+  const fwd = tmpV.set(0, 0, -1).applyQuaternion(cam.getWorldQuaternion(viewerQuat)); // csak információ; a pálya -Z irányú
+  origin.set(viewerPos.x, Math.max(0.6, viewerPos.y - 0.32), viewerPos.z - SHIP_DIST);
+  shipState.pos.copy(origin);
+  placeHud();
 }
-window.addEventListener('keydown', e => {
-  if (e.code === 'Space') { e.preventDefault(); restart(); }
-  if (e.code === 'KeyS') slowUser = !slowUser;
-});
-
-// =====================================================================
-//  SZIMULÁCIÓS ÁLLAPOT
-// =====================================================================
-let simT = 0, running = false, impacted = false, passHaptic = false;
-const fireballEmit = { acc: 0 }, plumeEmit = { acc: 0 }, trailEmit = { acc: 0 }, smokeTrailEmit = { acc: 0 };
-const impactWorld = new THREE.Vector3(), impactNormalW = new THREE.Vector3();
-
-function restart() {
-  simT = 0; impacted = false; passHaptic = false; running = true;
-  impactUniforms.impactT.value = -1;
+function clearAll() {
+  for (const a of [lasers, bolts, missiles]) { a.forEach(o => scene.remove(o.mesh)); a.length = 0; }
+  enemies.forEach(e => scene.remove(e.mesh)); enemies.length = 0;
+  debris.forEach(d => scene.remove(d.m)); debris.length = 0;
   fx.clear(); smoke.clear();
-  meteor.visible = true; fireball.visible = false; flash.material.opacity = 0;
+}
+function startGame() {
+  clearAll();
+  Object.assign(game, { state: 'play', score: 0, kills: 0, wave: 1, time: 0, spawnT: 1.5, waveKills: 0, overT: 0 });
+  Object.assign(shipState, { hp: 100, alive: true, fireCd: 0, missiles: 3, missileCd: 0, invuln: 1.5 });
+  shipState.vel.set(0, 0, 0);
+  ship.visible = true; needCalib = true; hudKey = '';
+  showMsg('1. HULLÁM – Védd meg a Földet!');
   audio.init();
 }
-
-function autoSlow(t) {   // filmszerű automatikus lassítás a légköri belépés és becsapódás körül
-  return 1 - 0.72 * sstep(T_IMPACT - 1.6, T_IMPACT - 0.9, t) * (1 - sstep(T_IMPACT + 2.5, T_IMPACT + 4.5, t));
+function damage(amount) {
+  if (shipState.invuln > 0 || !shipState.alive) return;
+  shipState.hp -= amount; shipState.invuln = 0.35;
+  shieldMesh.material.opacity = 0.6; hurtMesh.material.opacity = 0.35;
+  audio.hit(); haptic('both', 0.8, 150);
+  if (shipState.hp <= 0) {
+    shipState.alive = false; ship.visible = false; explosion(shipState.pos, 2.2);
+    haptic('both', 1, 600);
+    game.state = 'over'; game.overT = 0;
+    if (game.score > game.high) { game.high = game.score; localStorage.setItem('orbit_high', String(game.high)); }
+  }
+}
+function segSphereHit(a, b, c, r) {   // a→b szakasz metszi-e a c középpontú, r sugarú gömböt
+  const ab = tmpV.copy(b).sub(a), ac = tmpV2.copy(c).sub(a);
+  const t = clamp(ac.dot(ab) / Math.max(ab.lengthSq(), 1e-9), 0, 1);
+  return tmpV3.copy(a).addScaledVector(ab, t).distanceToSquared(c) < r * r;
 }
 
-function doImpact() {
-  impacted = true;
-  meteor.visible = false; plasmaCore.material.opacity = 0; plasmaOuter.material.opacity = 0;
-  fireball.visible = true;
-  impactWorld.copy(E_WORLD); impactNormalW.copy(N_IMPACT);
-  // kirepülő törmelékfüggöny (ferde becsapódás → aszimmetrikus, előre irányuló „pillangó” mintázat)
-  for (let i = 0; i < 2600; i++) {
-    let phi; do { phi = Math.random() * Math.PI * 2; } while (Math.random() > 0.25 + 0.75 * (0.5 + 0.5 * Math.cos(phi)));
-    const el = (35 + Math.random() * 25) * D2R;
-    const sp = 0.06 + 0.36 * Math.pow(Math.random(), 2.2);
-    const dir = tmpV.copy(DOWNRANGE).multiplyScalar(Math.cos(phi) * Math.cos(el))
-      .addScaledVector(SIDE, Math.sin(phi) * Math.cos(el)).addScaledVector(N_IMPACT, Math.sin(el)).normalize();
-    const p = tmpV2.copy(E_WORLD).addScaledVector(N_IMPACT, 0.01).addScaledVector(dir, Math.random() * 0.03);
-    fx.spawn(p, dir.multiplyScalar(sp), rand(10, 40), rand(0.008, 0.022), 2);
+function updateGame(dt) {
+  game.time += dt;
+  if (game.msgT > 0) game.msgT -= dt;
+  // ---- hajó ----
+  if (shipState.alive) {
+    const target = tmpV.set(input.mx, input.my, 0).multiplyScalar(SHIP_SPEED);
+    shipState.vel.lerp(target, 1 - Math.exp(-dt * 7));
+    shipState.pos.addScaledVector(shipState.vel, dt);
+    shipState.pos.x = clamp(shipState.pos.x, origin.x - BOX_X, origin.x + BOX_X);
+    shipState.pos.y = clamp(shipState.pos.y, origin.y - BOX_Y, origin.y + BOX_Y);
+    shipState.pos.z = origin.z + Math.sin(game.time * 1.3) * 0.015;
+    ship.position.copy(shipState.pos);
+    ship.rotation.set(shipState.vel.y * 0.18, -shipState.vel.x * 0.08, -shipState.vel.x * 0.38, 'YXZ');
+    ship.updateMatrixWorld();
+    shipState.fireCd -= dt; shipState.missileCd -= dt; shipState.invuln -= dt;
+    if (input.fire && shipState.fireCd <= 0) { fireLaser(); shipState.fireCd = FIRE_INTERVAL; }
+    if (input.missile) fireMissile();
+    // hajtóműláng
+    const thrust = 0.6 + 0.4 * Math.min(1, shipState.vel.length() / SHIP_SPEED);
+    for (const f of ship.userData.flames) f.scale.setScalar(f.userData.s * (0.85 + 0.3 * Math.random()) * thrust);
+    if (Math.random() < 0.9) fx.spawn(tmpV.copy(ship.userData.engineLocal).applyMatrix4(ship.matrixWorld), tmpV2.set(rand(-.05, .05), rand(-.05, .05), rand(1.2, 2)), 0.22, 0.03, 3, 0);
+    audio.engine(true, thrust);
+    reticle.position.copy(shipState.pos).add(tmpV.set(0, 0, -1.6));
+    reticle.lookAt(viewerPos);
+  } else audio.engine(false, 0);
+  shieldMesh.material.opacity *= Math.exp(-dt * 6);
+  hurtMesh.material.opacity *= Math.exp(-dt * 4);
+
+  // ---- ellenfelek ----
+  if (game.state === 'play') {
+    game.spawnT -= dt;
+    const alive = enemies.filter(e => !e.dead).length;
+    if (game.spawnT <= 0 && alive < 4 + game.wave) {
+      spawnEnemy();
+      if (game.wave >= 3 && Math.random() < 0.3) spawnEnemy();
+      game.spawnT = Math.max(0.45, rand(1.4, 2.3) - difficulty() * 0.4);
+    }
   }
-  // szikrák
-  for (let i = 0; i < 300; i++) {
-    const d = tmpV.set(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize().addScaledVector(N_IMPACT, 1.2).normalize();
-    fx.spawn(E_WORLD, d.multiplyScalar(rand(0.2, 0.8)), rand(0.3, 1.0), rand(0.01, 0.03), 3);
+  for (const e of enemies) if (!e.dead) {
+    updateEnemy(e, dt);
+    if (!e.dead && shipState.alive && e.mesh.position.distanceTo(shipState.pos) < e.mesh.userData.radius + 0.12) { damage(30); removeEnemy(e, true); }
   }
-  audio.boom(E_WORLD);
-  haptic(1.0, 600);
-  setTimeout(() => haptic(0.5, 1500), 650);
+  for (let i = enemies.length - 1; i >= 0; i--) if (enemies[i].dead) enemies.splice(i, 1);
+
+  // ---- lézerek ----
+  for (let i = lasers.length - 1; i >= 0; i--) {
+    const l = lasers[i]; l.prev.copy(l.mesh.position); l.mesh.position.addScaledVector(l.vel, dt); l.life -= dt;
+    let hit = false;
+    for (const e of enemies) {
+      if (e.dead) continue;
+      if (segSphereHit(l.prev, l.mesh.position, e.mesh.position, e.mesh.userData.radius)) {
+        e.hp--; e.hitFlash = 1; hit = true;
+        for (let k = 0; k < 14; k++) fx.spawn(l.mesh.position, tmpV.set(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(1.5), rand(0.15, 0.4), 0.015, 2);
+        if (e.hp <= 0) removeEnemy(e, true);
+        break;
+      }
+    }
+    if (hit || l.life <= 0) { scene.remove(l.mesh); lasers.splice(i, 1); }
+  }
+  // ---- rakéták ----
+  for (let i = missiles.length - 1; i >= 0; i--) {
+    const m = missiles[i]; m.life -= dt;
+    if (!m.target || m.target.dead) { let bd = 1e9; m.target = null; for (const e of enemies) { if (e.dead) continue; const d = e.mesh.position.distanceTo(m.mesh.position); if (d < bd) { bd = d; m.target = e; } } }
+    const desired = m.target ? tmpV.copy(m.target.mesh.position).sub(m.mesh.position).normalize().multiplyScalar(16) : tmpV.set(0, 0, -16);
+    m.vel.lerp(desired, 1 - Math.exp(-dt * 3.5));
+    m.mesh.position.addScaledVector(m.vel, dt);
+    m.mesh.quaternion.setFromUnitVectors(tmpV2.set(0, 0, -1), tmpV3.copy(m.vel).normalize());
+    smoke.spawn(m.mesh.position, tmpV2.set(rand(-.05, .05), rand(-.05, .05), 0), 1.2, 0.025, 1);
+    fx.spawn(m.mesh.position, tmpV2.set(0, 0, 0), 0.15, 0.04, 0);
+    let boom = m.life <= 0;
+    for (const e of enemies) if (!e.dead && e.mesh.position.distanceTo(m.mesh.position) < e.mesh.userData.radius + 0.05) { boom = true; break; }
+    if (boom) {
+      // területi sebzés
+      for (const e of enemies) if (!e.dead && e.mesh.position.distanceTo(m.mesh.position) < 1.2) { e.hp -= 4; e.hitFlash = 1; if (e.hp <= 0) removeEnemy(e, true); }
+      explosion(m.mesh.position, 1.3); scene.remove(m.mesh); missiles.splice(i, 1);
+    }
+  }
+  // ---- ellenséges lövedékek ----
+  for (let i = bolts.length - 1; i >= 0; i--) {
+    const b = bolts[i]; const prev = tmpV3.copy(b.mesh.position).clone();
+    b.mesh.position.addScaledVector(b.vel, dt); b.life -= dt;
+    b.mesh.children[0].scale.setScalar(0.1 + 0.04 * Math.sin(game.time * 40 + i));
+    let gone = b.life <= 0 || b.mesh.position.z > 3;
+    if (!gone && shipState.alive && segSphereHit(prev, b.mesh.position, shipState.pos, 0.11)) {
+      damage(12); gone = true;
+      for (let k = 0; k < 20; k++) fx.spawn(b.mesh.position, tmpV.set(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(1.2), rand(0.2, 0.5), 0.02, 2);
+    }
+    if (gone) { scene.remove(b.mesh); bolts.splice(i, 1); }
+  }
+  // ---- törmelék, villanások ----
+  for (let i = debris.length - 1; i >= 0; i--) {
+    const d = debris[i]; d.life -= dt; d.m.position.addScaledVector(d.v, dt); d.m.position.z += WORLD_SPEED * 0.15 * dt;
+    d.m.rotation.x += d.w.x * dt; d.m.rotation.y += d.w.y * dt; d.m.rotation.z += d.w.z * dt;
+    d.m.scale.setScalar(Math.min(1, d.life));
+    if (d.life <= 0) { scene.remove(d.m); debris.splice(i, 1); }
+  }
+  for (const f of flashPool) if (f.s.visible) {
+    f.t += dt; f.s.scale.setScalar((0.15 + 1.4 * (1 - Math.exp(-f.t * 14))) * f.scale);
+    f.s.material.opacity = Math.exp(-f.t * 7); if (f.t > 0.7) f.s.visible = false;
+  }
+  boomLight.intensity *= Math.exp(-dt * 8);
 }
 
 // =====================================================================
 //  FŐ CIKLUS
 // =====================================================================
 const clock = new THREE.Clock();
-const viewerPos = new THREE.Vector3(), viewerQuat = new THREE.Quaternion();
-let panelTimer = 0;
-
+let flyPhase = 0;
 function frame() {
-  const dtReal = Math.min(clock.getDelta(), 0.05);
-  const scale = running ? autoSlow(simT) * (slowUser ? 0.25 : 1) : 0;
-  const dt = dtReal * scale;
-  if (running) simT += dt;
-
-  // néző pozíciója
+  const dt = Math.min(clock.getDelta(), 0.05);
   const xrCam = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera;
   xrCam.getWorldPosition(viewerPos); xrCam.getWorldQuaternion(viewerQuat);
-  audio.updateListener(viewerPos, viewerQuat);
-  if (!renderer.xr.isPresenting) controls.update();
+  audio.listener(viewerPos, viewerQuat);
+  if (needCalib) { calibrate(); needCalib = false; }
+  readInput();
+  if (input.recenter) calibrate();
 
-  // Föld forgása
-  spin.rotation.y = rotAt(simT);
+  spin.rotation.y += OMEGA * dt;
+  clouds.rotation.y += 0.002 * dt;
+  flyPhase += dt;
+  dust.update(dt);
 
-  if (running && !impacted) {
-    // meteor mozgása
-    const p = tmpV.copy(START).addScaledVector(METEOR_VEL, simT);
-    meteor.position.copy(p);
-    meteor.rotation.x += dt * 0.7; meteor.rotation.y += dt * 0.45;
-    const dist = p.distanceTo(EARTH_C);
-    const heat = sstep(R * 1.35, R * 1.0, dist);
-    meteorMat.emissiveIntensity = heat * 3.0;
-    // plazma burok
-    const front = tmpV2.copy(p).addScaledVector(DIR_IN, METEOR_R * 0.6);
-    plasmaCore.position.copy(front); plasmaOuter.position.copy(p);
-    plasmaCore.scale.setScalar(METEOR_R * (2.5 + 4 * heat)); plasmaCore.material.opacity = heat;
-    plasmaOuter.scale.setScalar(METEOR_R * (3 + 12 * heat)); plasmaOuter.material.opacity = heat * 0.8;
-    // csóva
-    if (heat > 0.01 && dt > 0) {
-      trailEmit.acc += dt * 2200 * heat;
-      while (trailEmit.acc >= 1) { trailEmit.acc--;
-        const off = tmpV2.set(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(METEOR_R * 0.7);
-        const sp = new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(0.04).addScaledVector(METEOR_VEL, 0.08);
-        fx.spawn(off.add(p).addScaledVector(METEOR_VEL, -Math.random() * dt), sp, rand(0.25, 0.7), rand(0.025, 0.07) * (0.4 + heat), 0);
-      }
-      smokeTrailEmit.acc += dt * 250 * heat;
-      while (smokeTrailEmit.acc >= 1) { smokeTrailEmit.acc--;
-        const off = tmpV2.set(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(METEOR_R * 0.8).add(p);
-        smoke.spawn(off, new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(0.01), rand(4, 9), rand(0.03, 0.06), 1);
-      }
-    }
-    audio.meteor(p, heat, true);
-    // haptikus jelzés, amikor elhúz melletted
-    if (!passHaptic && p.distanceTo(viewerPos) < 1.4) { passHaptic = true; haptic(0.35, 350); }
-    if (simT >= T_IMPACT) doImpact();
-
-    const left = Math.max(0, T_IMPACT - simT);
-    drawPanel(heat > 0.05 ? 'Belépés a légkörbe!' : 'Közeledik a kisbolygó…', `Becsapódásig: ${left.toFixed(1)} s` + (scale < 0.9 ? '   (lassítva)' : ''));
-  } else if (running && impacted) {
-    audio.meteor(E_WORLD, 0, false);
-    const t = simT - T_IMPACT;
-    impactUniforms.impactT.value = t;
-    fireballMat.uniforms.t.value = t;
-    // a becsapódási pont világkoordinátája (a Föld forog)
-    spin.updateMatrixWorld();
-    impactWorld.copy(IMPACT_LOCAL).multiplyScalar(R).applyMatrix4(spin.matrixWorld);
-    impactNormalW.copy(impactWorld).sub(EARTH_C).normalize();
-    atmoMat.uniforms.impactWorld.value.copy(impactWorld);
-    // villanás
-    flash.position.copy(impactWorld).addScaledVector(impactNormalW, 0.05);
-    flash.scale.setScalar(0.3 + 3.5 * (1 - Math.exp(-t * 6)));
-    flash.material.opacity = Math.exp(-t * 1.6);
-    // tűzgömb
-    if (t < 14) {
-      const rr = 0.03 + 0.3 * (1 - Math.exp(-t / 1.3));
-      fireball.scale.set(rr, rr * (1 + 0.9 * Math.min(t / 4, 1)), rr);
-    } else fireball.visible = false;
-    if (dt > 0) {
-      const tx = new THREE.Vector3().crossVectors(impactNormalW, Math.abs(impactNormalW.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0)).normalize();
-      const ty = new THREE.Vector3().crossVectors(impactNormalW, tx);
-      if (t < 3) {
-        fireballEmit.acc += dt * 700;
-        while (fireballEmit.acc >= 1) { fireballEmit.acc--;
-          const a = Math.random() * Math.PI * 2, s = Math.random();
-          const v = new THREE.Vector3().addScaledVector(tx, Math.cos(a) * s * 0.18).addScaledVector(ty, Math.sin(a) * s * 0.18).addScaledVector(impactNormalW, rand(0.05, 0.3));
-          fx.spawn(tmpV.copy(impactWorld).addScaledVector(impactNormalW, 0.01), v, rand(1.2, 3.2), rand(0.05, 0.12), 5);
-        }
-      }
-      if (t < 12) {
-        plumeEmit.acc += dt * 110 * Math.exp(-t / 6);
-        while (plumeEmit.acc >= 1) { plumeEmit.acc--;
-          const a = Math.random() * Math.PI * 2, s = Math.random();
-          const v = new THREE.Vector3().addScaledVector(tx, Math.cos(a) * s * 0.05).addScaledVector(ty, Math.sin(a) * s * 0.05).addScaledVector(impactNormalW, rand(0.03, 0.1));
-          smoke.spawn(tmpV.copy(impactWorld).addScaledVector(impactNormalW, 0.03), v, rand(10, 22), rand(0.05, 0.1), 4);
-        }
-      }
-    }
-    const phase = t < 2 ? 'BECSAPÓDÁS!' : t < 10 ? 'Tűzgömb és lökéshullám' : t < 25 ? 'Visszahulló izzó törmelék' : 'Por- és koromfelhő borítja a bolygót';
-    drawPanel(phase, `Becsapódás óta: ${t.toFixed(1)} s` + (scale < 0.9 ? '   (lassítva)' : ''));
-    if (t > AUTO_RESTART) restart();
-  } else {
-    drawPanel('Készen áll', 'Ravasz / Indítás gomb a kezdéshez');
+  if (game.state === 'play' || game.state === 'over') updateGame(dt);
+  else {   // várakozás: a hajó lebeg, ravasz indít
+    ship.position.copy(origin).add(tmpV.set(0, Math.sin(flyPhase * 1.5) * 0.03, 0));
+    ship.rotation.set(0, Math.sin(flyPhase * 0.6) * 0.3, Math.sin(flyPhase) * 0.1);
+    for (const f of ship.userData.flames) f.scale.setScalar(f.userData.s * (0.8 + 0.3 * Math.random()));
+    reticle.visible = false;
+    if (input.fire || input.any) { reticle.visible = true; startGame(); }
   }
+  if (game.state === 'over') {
+    game.overT += dt;
+    drawMsg('JÁTÉK VÉGE', `Pontszám: ${game.score.toLocaleString('hu-HU')}  ·  ${game.wave}. hullám`, game.overT > 2 ? 'Ravasz / Enter = új játék' : '');
+    if (game.overT > 2 && (input.fire || input.any)) startGame();
+  } else if (game.state === 'ready') drawMsg('ORBITÁLIS VÉDELEM', 'Nyomd meg a ravaszt az indításhoz', 'Bal kar: mozgás · Ravasz: lézer · Markolat: rakéta');
+  else drawMsg(game.msgT > 0 ? game.msg : '', '');
+  drawHud();
 
-  earthMat.uniforms.time.value = simT;
-  if (dt > 0) { updateParticles(fx, dt); updateParticles(smoke, dt); }
+  if (fx.points) { updateParticles(fx, dt); updateParticles(smoke, dt); }
   renderer.render(scene, camera);
 }
 
@@ -917,15 +1026,15 @@ function setViewportH() {
   if (s && s.renderState.baseLayer) h = s.renderState.baseLayer.framebufferHeight;
   fx.mat.uniforms.uViewportH.value = h; smoke.mat.uniforms.uViewportH.value = h;
 }
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight); setViewportH();
-});
+window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); setViewportH(); });
 renderer.xr.addEventListener('sessionstart', () => {
   document.getElementById('overlay').style.display = 'none';
-  controls.enabled = false; setViewportH(); restart();
+  audio.init(); setViewportH(); needCalib = true; game.state = 'ready'; clearAll();
+  setTimeout(() => { needCalib = true; }, 400);   // a fejpozíció beállta után újrakalibrál
 });
-renderer.xr.addEventListener('sessionend', () => { controls.enabled = true; setViewportH(); });
+renderer.xr.addEventListener('sessionend', () => {
+  setViewportH(); camera.position.set(0, 1.6, 0.35); camera.lookAt(0, 1.35, -3); needCalib = true;
+});
 
 async function init() {
   const [day, night, spec, nrm, cl, mn] = await Promise.all([
@@ -947,15 +1056,12 @@ async function init() {
   cloudMat.uniforms.cloudMap.value = cl.tex || proc.clouds;
   cloudMat.uniforms.cloudMode.value = (cl.url && cl.url.includes('bump_roughness_clouds')) ? 1 : 0;
   if (mn.tex) { moon.material.map = mn.tex; moon.material.color.set(0xffffff); moon.material.needsUpdate = true; }
-  // a textúrák feltöltése a GPU-ra előre (akadásmentes indulás)
   [earthMat.uniforms.dayMap.value, earthMat.uniforms.nightMap.value, earthMat.uniforms.specMap.value, earthMat.uniforms.normalMap.value, cloudMat.uniforms.cloudMap.value]
     .forEach(t => t && renderer.initTexture(t));
-
-  statusEl.textContent = need ? 'Kész (procedurális textúrákkal).' : `Kész – Föld-textúra: ${day.url.split('/').pop()}`;
-  const btn = document.getElementById('startBtn');
-  btn.disabled = false;
-  btn.onclick = () => { document.getElementById('overlay').style.display = 'none'; restart(); };
-  setViewportH();
+  statusEl.textContent = need ? 'Kész (procedurális textúrákkal).' : 'Kész.';
+  const btn = document.getElementById('startBtn'); btn.disabled = false;
+  btn.onclick = () => { document.getElementById('overlay').style.display = 'none'; audio.init(); needCalib = true; startGame(); };
+  setViewportH(); placeHud();
   renderer.setAnimationLoop(frame);
 }
 init();

@@ -1,60 +1,33 @@
-# ☄️ Meteor becsapódás – WebXR VR szimuláció (Meta Quest 3)
+# 🚀 Orbitális védelem – WebXR űrhajós játék (Meta Quest 3)
 
-Egy kb. 350 km-es kisbolygó csapódik a Földbe a Yucatán-félszigeten (a Chicxulub-kráter helyén).
-A teljes szimuláció egyetlen `index.html` fájlban van (Three.js + WebXR), telepítés nem kell.
+Külső nézetes űrhajós lövöldözős játék a Föld körüli pályán. Te irányítod a kis vadászgépet, az ellenséges hajók hullámokban érkeznek feléd.
+A teljes játék egyetlen `index.html` fájl (Three.js + WebXR).
 
-## Feltöltés GitHub Pagesre (kb. 3 perc)
+## Feltöltés GitHub Pagesre
+1. GitHub → **New repository** (pl. `orbit-vr`, **Public**).
+2. **Add file → Upload files** → `index.html` → **Commit changes**.
+3. **Settings → Pages** → Branch: `main`, `/ (root)` → **Save**.
+4. Quest 3 → Meta Quest Browser → `https://<felhasználóneved>.github.io/orbit-vr/` → **ENTER VR**.
 
-1. GitHubon: **New repository** → név pl. `meteor-vr` → **Public** → Create.
-2. **Add file → Upload files** → húzd be az `index.html`-t (és ha van, a `textures` mappát) → **Commit changes**.
-3. **Settings → Pages** → Source: *Deploy from a branch* → Branch: `main`, mappa: `/ (root)` → **Save**.
-4. 1–2 perc múlva elérhető itt: `https://<felhasználóneved>.github.io/meteor-vr/`
-5. Quest 3-on nyisd meg ezt a címet a **Meta Quest Browserben** → **ENTER VR**.
+## Irányítás
+| Quest 3 | Asztali gép | Művelet |
+|---|---|---|
+| Bal kar (thumbstick) | WASD / nyilak | Hajó mozgatása |
+| Jobb (vagy bal) ravasz | Szóköz | Lézer (enyhe célrásegítéssel) |
+| Markolat (grip) | E | Önirányító rakéta (területi sebzés) |
+| B / Y gomb | – | Hajó középre állítása a fejmagasságodhoz |
+| Ravasz a játék végén | Enter | Új játék |
 
-> A WebXR-hez HTTPS kell – a GitHub Pages ezt automatikusan biztosítja.
+## Játékmenet
+- **Portyázók** (vörös, 3 pengés): kígyózva rontanak rád, és közelről lőnek. 1 találat elég.
+- **Ágyúnaszádok** (borostyán, 4 pengés, a 2. hullámtól): megállnak előtted, oldalaznak és sorozatban tüzelnek. 4 találat kell.
+- Ütközés: −30 páncél, lövedéktalálat: −12.
+- Minden hullám végén +25 páncél és +2 rakéta jár. A hullámok egyre gyorsabbak és sűrűbbek.
+- A rekord a böngészőben tárolódik.
 
-## Vezérlés
-
-| Eszköz | Művelet |
-|---|---|
-| Ravasz (trigger) | Újraindítás |
-| Markolat (grip) | Lassítás 4× be/ki |
-| Asztali gép: egér | Forgatás / zoom |
-| Asztali gép: Szóköz / S | Újraindítás / lassítás |
-
-**Tipp:** állva, a játéktér közepén indítsd. A meteor **mögötted, jobbról felülről** érkezik és kb. 1 méterre húz el a fejed mellett, ezért indulás után fordulj meg. A hang térbeli, így hallod, merről jön.
-
-## Mit láthatsz
-
-1. **Közeledés:** sötét, szabálytalan sziklatest bukdácsol el melletted a világűrben.
-2. **Légköri belépés:** a szimuláció automatikusan lelassul. Plazmaburok, izzó csóva és füstcsík jelenik meg.
-3. **Becsapódás (36°-os ferde szögben):** villanás, felszálló tűzgömb, izzó olvadt kráter és kirepülő törmelékfüggöny. A törmelék a ferde becsapódás miatt aszimmetrikusan, főleg a haladási irányba szóródik.
-4. **Lökéshullám:** a felszínen terjedő front elsöpri a felhőket, mögötte tűzvihar marad.
-5. **Visszahulló ejekta:** a ballisztikus pályán repülő törmelék visszatéréskor újra felizzik, és a bolygó éjszakai oldalán is vörös hőimpulzus látszik.
-6. **Por- és koromfelhő:** a gomba alakú füstfelhő, majd a por fokozatosan beborítja a bolygót.
-
-A szimuláció 75 másodperc után magától újraindul.
+## Kényelem
+A hajód mozog, te állsz: a „repülés” érzetét a szembe áramló űrpor adja, így nincs mesterséges kameramozgás, ami VR-rosszullétet okozhatna. Ülve is játszható; ilyenkor nyomd meg a B/Y gombot a hajó magasságának beállításához.
 
 ## Föld-textúrák
-
-Alapesetben a kód futás közben a NASA-alapú Three.js textúrákat tölti be a jsDelivr CDN-ről: 4K nappali és éjszakai térképet, normal mapet, óceán-maszkot és felhőtérképet.
-Ha teljesen offline vagy saját textúrát szeretnél, hozz létre egy `textures` mappát az `index.html` mellé, és tedd bele az alábbi fájlokat **ezekkel a nevekkel**. A kód először ezeket keresi:
-
-| Fájlnév | Mit tartalmaz | Javasolt forrás |
-|---|---|---|
-| `earth_day.jpg` | nappali felszín | NASA Blue Marble / Solar System Scope (8K) |
-| `earth_night.jpg` | városi fények | NASA Black Marble |
-| `earth_specular.jpg` | óceán-maszk (fehér = víz) | |
-| `earth_normal.jpg` | domborzati normal map | |
-| `earth_clouds.png` | felhők (átlátszó PNG) | |
-| `moon.jpg` | Hold | |
-
-Ha semmi nem tölthető be, a program procedurálisan generált Földet használ, így sosem marad üres.
-
-## Megjegyzések a valósághűségről
-
-- **Lépték:** 1 m ≈ 3982 km. A becsapódó test a látvány kedvéért nagyított: a valódi Chicxulub-test kb. 10 km-es volt, ami ebben a léptékben csak 2,5 mm lenne.
-- A **Föld forgása** és az események **időskálája** a látványhoz igazítva gyorsított, illetve a becsapódás körül lassított.
-- Az egymást követő folyamatok sorrendje a nagy becsapódások tudományos modelljeit követi. Ilyen a ferde becsapódás aszimmetrikus törmelékszórása, a ballisztikus ejekta visszatéréskor bekövetkező izzása és a globális porréteg.
-
-*Teljesítmény:* legfeljebb 9 000 izzó- és 3 500 füstrészecske. Ha Quest 3-on akadozna, az `index.html`-ben csökkentsd a `new Particles(9000, …)` és a `SphereGeometry(R, 256, 160)` értékeit.
+A Föld-textúrákat (4K nappali/éjszakai térkép, normal map, óceánmaszk, felhők) futás közben a jsDelivr CDN-ről tölti be a program.
+Offline vagy saját textúrához tedd az `index.html` mellé egy `textures/` mappába ezeket: `earth_day.jpg`, `earth_night.jpg`, `earth_specular.jpg`, `earth_normal.jpg`, `earth_clouds.png`, `moon.jpg`.
